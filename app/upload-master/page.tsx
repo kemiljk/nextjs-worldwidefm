@@ -1,3 +1,4 @@
+import { isSoundcloudConnected } from '@/lib/soundcloud-auth';
 import { Metadata } from 'next';
 import { UploadMasterForm } from './upload-master-form';
 import { generateBaseMetadata } from '@/lib/metadata-utils';
@@ -22,7 +23,7 @@ export default async function UploadMasterPage() {
       </h1>
       <div className='bg-background border rounded-none p-6'>
         <UploadMasterForm
-          soundcloudEnabled={process.env.SOUNDCLOUD_UPLOAD_ENABLED === 'true'}
+          soundcloudEnabled={await isSoundcloudConnected()}
           driveEnabled={process.env.GOOGLE_DRIVE_ARCHIVE_ENABLED === 'true'}
         />
       </div>

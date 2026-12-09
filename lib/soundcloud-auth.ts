@@ -1,23 +1,49 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { BlobPreconditionFailedError } from '@vercel/blob';
+import { readRecord, writeRecord, deleteRecord } from './soundcloud-storage';
 
-export async function soundcloudStore<T>(...command: (string | number)[]): Promise<T> {
-  const endpoint = process.env.SOUNDCLOUD_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.SOUNDCLOUD_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-  if (!endpoint || !token) throw new Error('SoundCloud storage is not configured');
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.timeout(10000),
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(command),
-  });
-  if (!response.ok) throw new Error('SoundCloud storage is unavailable');
-  const data = await response.json();
-  if (data.error) throw new Error('SoundCloud storage command failed');
-  return data.result;
+const tokenKey = 'oauth/station.json';
+type Tokens = Awaited<ReturnType<typeof exchangeSoundcloudToken>> & { refreshingUntil?: number };
+
+export async function approvalLink() {
+  const client = process.env.SOUNDCLOUD_CLIENT_ID;
+  const redirect = process.env.SOUNDCLOUD_REDIRECT_URI;
+  if (!client || !redirect || !process.env.SOUNDCLOUD_CLIENT_SECRET)
+    throw new Error('SoundCloud application is not configured');
+  const state = randomBytes(32).toString('base64url');
+  const verifier = randomBytes(48).toString('base64url');
+  // Older unredeemed invitations become invalid as soon as a new one is issued.
+  const previous = await readRecord('oauth/invitation.json');
+  await writeRecord(
+    'oauth/invitation.json',
+    { state, verifier, expires: Date.now() + 900000 },
+    previous?.etag
+  );
+  const url = new URL('https://secure.soundcloud.com/authorize');
+  url.search = new URLSearchParams({
+    client_id: client,
+    redirect_uri: redirect,
+    response_type: 'code',
+    state,
+    code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+  }).toString();
+  return url.href;
 }
 
+export async function redeemInvitation(state: string) {
+  const path = 'oauth/invitation.json';
+  const invitation = await readRecord<{ state: string; verifier: string; expires: number }>(path);
+  if (!invitation || invitation.value.expires <= Date.now() || invitation.value.state !== state)
+    return null;
+  await deleteRecord(path, invitation.etag);
+  return invitation.value.verifier;
+}
+
+export async function isSoundcloudConnected() {
+  if (process.env.SOUNDCLOUD_UPLOAD_ENABLED !== 'true') return false;
+  return Boolean(await readRecord<Tokens>(tokenKey));
+}
 export async function exchangeSoundcloudToken(fields: Record<string, string>) {
   const client_id = process.env.SOUNDCLOUD_CLIENT_ID;
   const client_secret = process.env.SOUNDCLOUD_CLIENT_SECRET;
@@ -40,8 +66,6 @@ export async function exchangeSoundcloudToken(fields: Record<string, string>) {
   };
 }
 
-const tokenKey = 'wwfm:soundcloud:tokens';
-
 export async function connectSoundcloud(code: string, verifier: string) {
   const tokens = await exchangeSoundcloudToken({
     grant_type: 'authorization_code',
@@ -56,43 +80,38 @@ export async function connectSoundcloud(code: string, verifier: string) {
   });
   if (!me.ok || (await me.json()).permalink !== 'worldwide-fm')
     throw new Error('Approve using the worldwide-fm account');
-  await soundcloudStore('SET', tokenKey, JSON.stringify(tokens));
+  const previous = await readRecord<Tokens>(tokenKey);
+  await writeRecord(tokenKey, tokens, previous?.etag);
 }
 
 export async function soundcloudAccessToken(): Promise<string> {
   // Only one serverless invocation may spend the single-use refresh token.
   for (let attempt = 0; attempt < 30; attempt++) {
-    const raw = await soundcloudStore<string | null>('GET', tokenKey);
-    if (!raw) throw new Error('Worldwide FM has not connected SoundCloud yet');
-    const tokens = JSON.parse(raw);
+    const record = await readRecord<Tokens>(tokenKey);
+    if (!record) throw new Error('Worldwide FM has not connected SoundCloud yet');
+    const tokens = record.value;
     if (tokens.expires > Date.now() + 60000) return tokens.access;
-    const lock = randomUUID();
-    const key = tokenKey + ':refresh';
-    if (await soundcloudStore('SET', key, lock, 'NX', 'EX', 45)) {
-      try {
-        if ((await soundcloudStore('GET', tokenKey)) !== raw) continue;
-        const fresh = await exchangeSoundcloudToken({
-          grant_type: 'refresh_token',
-          refresh_token: tokens.refresh,
-        });
-        await soundcloudStore(
-          'EVAL',
-          "if redis.call('GET',KEYS[1]) == ARGV[1] then return redis.call('SET',KEYS[1],ARGV[2]) end",
-          1,
-          tokenKey,
-          raw,
-          JSON.stringify(fresh)
-        );
-      } finally {
-        await soundcloudStore(
-          'EVAL',
-          "if redis.call('GET',KEYS[1]) == ARGV[1] then return redis.call('DEL',KEYS[1]) end",
-          1,
-          key,
-          lock
-        );
-      }
-    } else await new Promise(resolve => setTimeout(resolve, 750));
+    if ((tokens.refreshingUntil ?? 0) > Date.now()) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      continue;
+    }
+    let lease;
+    try {
+      lease = await writeRecord(
+        tokenKey,
+        { ...tokens, refreshingUntil: Date.now() + 45000 },
+        record.etag
+      );
+    } catch (error) {
+      if (error instanceof BlobPreconditionFailedError) continue;
+      throw error;
+    }
+    const fresh = await exchangeSoundcloudToken({
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh,
+    });
+    await writeRecord(tokenKey, fresh, lease.etag);
+    return fresh.access;
   }
   throw new Error('SoundCloud authorization is busy. Try again.');
 }

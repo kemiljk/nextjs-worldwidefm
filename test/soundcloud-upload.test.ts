@@ -8,12 +8,24 @@ const commands: unknown[][] = [];
 let due: string[] = [];
 mock.module('@/lib/soundcloud-auth', () => ({
   soundcloudAccessToken: async () => 'test',
-  soundcloudStore: async (...args: unknown[]) => {
+}));
+mock.module('@/lib/soundcloud-storage', () => ({
+  readRecord: async () => null,
+  writeRecord: async () => ({ etag: 'test' }),
+  deleteRecord: async () => {},
+}));
+mock.module('@/lib/soundcloud-release', () => ({
+  saveSoundcloudRelease: async (...args: unknown[]) => {
     commands.push(args);
-    if (args[0] === 'GET') return null;
-    if (args[0] === 'ZRANGEBYSCORE') return due;
-    return 'OK';
   },
+  finishSoundcloudRelease: async (id: string) => {
+    commands.push([id]);
+  },
+  dueSoundcloudReleases: async () =>
+    due.map(track => ({
+      id: track,
+      metadata: { soundcloud_track_id: track, soundcloud_publish_at: '2000-01-01T00:00:00Z' },
+    })),
 }));
 const originalHost = process.env.GOOGLE_DRIVE_BLOB_HOST;
 afterEach(() => {
@@ -68,9 +80,7 @@ it.each([
   expect(received!.get('track[tag_list]')).toBe('"Jazz" "Deep House"');
   expect(await (received!.get('track[asset_data]') as Blob).text()).toBe('master');
   expect(await (received!.get('track[artwork_data]') as Blob).text()).toBe('cover');
-  expect(commands.at(-1)?.at(-2)).toBe(
-    sharing === 'private' ? Date.parse('2099-01-01T01:00:00Z') : ''
-  );
+  expect(commands.at(-1)?.at(-1)).toBe(sharing === 'private' ? '2099-01-01T01:00:00Z' : '');
 });
 
 it('publishes due tracks and retains rejected updates for retry', async () => {
@@ -80,7 +90,5 @@ it('publishes due tracks and retains rejected updates for retry', async () => {
     .mockResolvedValueOnce(new Response(null, { status: 503 }));
   expect(await publishDueSoundcloudTracks()).toEqual({ published: 1, failed: 1 });
   expect(post.mock.calls[0][1]?.body).toBe(JSON.stringify({ track: { sharing: 'public' } }));
-  expect(commands.filter(([cmd]) => cmd === 'ZREM')).toEqual([
-    ['ZREM', 'wwfm:soundcloud:pending', due[0]],
-  ]);
+  expect(commands).toEqual([[due[0]]]);
 });

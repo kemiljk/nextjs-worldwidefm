@@ -19,10 +19,6 @@
     {
       "path": "/api/cron/publish-mixcloud-archives",
       "schedule": "*/10 * * * *"
-    },
-    {
-      "path": "/api/cron/publish-soundcloud",
-      "schedule": "*/10 * * * *"
     }
   ]
 }

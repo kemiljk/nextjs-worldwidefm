@@ -1,4 +1,4 @@
-import { connectSoundcloud, soundcloudStore } from '@/lib/soundcloud-auth';
+import { connectSoundcloud, redeemInvitation } from '@/lib/soundcloud-auth';
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -7,10 +7,7 @@ export async function GET(request: Request) {
   if (!state || !/^[a-zA-Z0-9_-]{43}$/.test(state) || !code)
     return new Response('Authorization was not completed.', { status: 400 });
   try {
-    const verifier = await soundcloudStore<string | null>(
-      'GETDEL',
-      'wwfm:soundcloud:authorize:' + state
-    );
+    const verifier = await redeemInvitation(state);
     if (!verifier)
       return new Response('This approval link has expired or was already used.', { status: 400 });
     await connectSoundcloud(code, verifier);
