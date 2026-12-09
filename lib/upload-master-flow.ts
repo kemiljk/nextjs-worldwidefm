@@ -4,13 +4,14 @@ import { fetchWithBody, type UploadFetchFn } from '@/lib/upload-fetch';
 export type { UploadFetchFn };
 
 export type UploadMasterFlowPhase =
+  | 'uploadingSoundcloud'
   | 'uploadingMixcloud'
   | 'uploadingRadioCult'
   | 'updatingEpisode'
   | 'uploadingDrive';
 
 export type UploadDestinationResult = {
-  destination: 'Mixcloud' | 'RadioCult' | 'Google Drive';
+  destination: 'SoundCloud' | 'Mixcloud' | 'RadioCult' | 'Google Drive';
   success: boolean;
   error?: string;
 };
@@ -33,6 +34,7 @@ export type UploadMasterFlowInput = {
     artist?: string;
   };
   regularHostIds: string[];
+  soundcloudAccessKey?: string;
   driveAccessKey?: string;
   onDestinationResult?: (result: UploadDestinationResult) => void;
   onPhaseChange?: (phase: UploadMasterFlowPhase) => void;
@@ -41,6 +43,9 @@ export type UploadMasterFlowInput = {
 };
 
 export type UploadMasterFlowResult = {
+  soundcloudUrl?: string;
+  soundcloudError?: string;
+  soundcloudScheduled?: boolean;
   mixcloudUrl?: string;
   mixcloudError?: string;
   mixcloudWarning?: string;
@@ -60,6 +65,7 @@ export type UploadMasterFlowResult = {
 type JsonResponse = {
   success?: boolean;
   url?: string;
+  scheduled?: boolean;
   warning?: string;
   episodeUpdated?: boolean;
   episodeUpdateError?: string;
@@ -119,6 +125,32 @@ export async function runUploadMasterFlow(
     success: Boolean(mixcloudUrl),
     error: mixcloudError,
   });
+
+  let soundcloudUrl: string | undefined;
+  let soundcloudError: string | undefined;
+  let soundcloudScheduled = false;
+  if (input.soundcloudAccessKey) {
+    input.onPhaseChange?.('uploadingSoundcloud');
+    try {
+      const { response, data } = await fetchWithBody('/api/upload-soundcloud', readResponse, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${input.soundcloudAccessKey}` },
+        body: buildMixcloudFormData(input),
+        timeoutMs,
+        fetchFn: fetchImpl,
+      });
+      if (!response.ok || !data.url) throw new Error(data.error || 'SoundCloud upload failed');
+      soundcloudUrl = data.url;
+      soundcloudScheduled = data.scheduled === true;
+    } catch (error) {
+      soundcloudError = error instanceof Error ? error.message : 'SoundCloud upload failed';
+    }
+    input.onDestinationResult?.({
+      destination: 'SoundCloud',
+      success: Boolean(soundcloudUrl),
+      error: soundcloudError,
+    });
+  }
 
   input.onPhaseChange?.('uploadingRadioCult');
   try {
@@ -205,7 +237,8 @@ export async function runUploadMasterFlow(
     });
   }
 
-  const shouldCleanupBlob = !mixcloudError && !radioCultError && !archiveError && !driveError;
+  const shouldCleanupBlob =
+    !soundcloudError && !mixcloudError && !radioCultError && !archiveError && !driveError;
 
   if (shouldCleanupBlob) {
     try {
@@ -220,9 +253,12 @@ export async function runUploadMasterFlow(
     }
   }
 
-  const hasAnySuccess = Boolean(mixcloudUrl || radiocultMediaId || driveFileId);
+  const hasAnySuccess = Boolean(soundcloudUrl || mixcloudUrl || radiocultMediaId || driveFileId);
 
   return {
+    soundcloudUrl,
+    soundcloudError,
+    soundcloudScheduled,
     mixcloudUrl,
     mixcloudError,
     mixcloudWarning,
@@ -385,6 +421,7 @@ export function uploadFormOutcome(result: UploadMasterFlowResult): UploadFormOut
     result.mixcloudLinkSaved &&
     !result.mixcloudError &&
     !result.radioCultError &&
+    !result.soundcloudError &&
     !result.driveError
   ) {
     return 'complete';
@@ -410,6 +447,12 @@ export function buildUploadResultSummary(result: UploadMasterFlowResult): string
   } else if (result.mixcloudUrl) {
     parts.push('Listen Back goes live on the show page once Mixcloud publishes the upload');
   }
+
+  if (result.soundcloudUrl)
+    parts.push(
+      `SoundCloud: ${result.soundcloudScheduled ? 'scheduled for after broadcast' : 'uploaded'} (${result.soundcloudUrl})`
+    );
+  else if (result.soundcloudError) parts.push(`SoundCloud: failed (${result.soundcloudError})`);
 
   if (result.radiocultMediaId) {
     parts.push('RadioCult: uploaded');

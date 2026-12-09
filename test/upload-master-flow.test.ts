@@ -27,6 +27,41 @@ const baseInput = {
 };
 
 describe('runUploadMasterFlow', () => {
+  it.each([true, false])(
+    'sends matching SoundCloud metadata and retains failed uploads (success=%s)',
+    async success => {
+      const other = createMockFetch({
+        mixcloudUrl: 'https://www.mixcloud.com/station/show/',
+        radiocultMediaId: 'rc-1',
+      });
+      const forms: FormData[] = [];
+      const result = await runUploadMasterFlow({
+        ...baseInput,
+        mixcloudImageUrl: 'https://imgix.cosmicjs.com/cover.jpg',
+        soundcloudAccessKey: 'staff',
+        fetchFn: async (url, init) => {
+          if (url === '/api/upload-mixcloud' || url === '/api/upload-soundcloud')
+            forms.push(init!.body as FormData);
+          if (url === '/api/upload-soundcloud') {
+            expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer staff');
+            return success
+              ? Response.json({ url: 'https://soundcloud.com/worldwide-fm/show', scheduled: true })
+              : Response.json({ error: 'Unavailable' }, { status: 502 });
+          }
+          return other(url, init);
+        },
+      });
+      expect(forms).toHaveLength(2);
+      for (const field of ['mediaUrl', 'title', 'tags', 'imageUrl'])
+        expect(forms[1].get(field)).toEqual(forms[0].get(field));
+      expect(result.archiveUpdated).toBe(true);
+      expect(result.shouldCleanupBlob).toBe(success);
+      expect(buildUploadResultSummary(result)).toContain(
+        success ? 'scheduled for after broadcast' : 'SoundCloud: failed'
+      );
+    }
+  );
+
   it.each([500, 502, 504])(
     'hides an HTML error page (HTTP %s) and still tries both destinations',
     async status => {

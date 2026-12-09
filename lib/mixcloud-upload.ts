@@ -353,7 +353,7 @@ async function postMixcloudUpload({
     mcForm.append('description', description);
   }
 
-  const tags = parseTags(tagsJson);
+  const tags = parseMixcloudTags(tagsJson);
   tags.forEach((tag, index) => {
     mcForm.append(`tags-${index}-tag`, tag);
   });
@@ -621,7 +621,7 @@ export function buildMixcloudPublishDate(
   return publishInstant.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
-function parseTags(tagsJson: string | null | undefined): string[] {
+export function parseMixcloudTags(tagsJson: string | null | undefined): string[] {
   const fallbackTags = ['WorldWide FM'];
   if (!tagsJson) return fallbackTags;
 

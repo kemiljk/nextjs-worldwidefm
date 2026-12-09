@@ -1,17 +1,8 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { authorizedUploadStaff } from '@/lib/upload-staff-auth';
 import { NextResponse } from 'next/server';
 import { archiveMasterToDrive, getDriveMasterConfig } from '@/lib/google-drive-master';
 
 export const maxDuration = 800;
-
-function authorized(request: Request): boolean {
-  const expected = process.env.GOOGLE_DRIVE_STAFF_SECRET || '';
-  const received = request.headers.get('authorization')?.replace(/^Bearer /, '') || '';
-  // Require a generated high-entropy credential, not a short password.
-  if (expected.length < 43 || received.length > 512) return false;
-  const digest = (value: string) => createHash('sha256').update(value).digest();
-  return timingSafeEqual(digest(received), digest(expected));
-}
 
 export async function POST(request: Request) {
   const config = getDriveMasterConfig();
@@ -23,7 +14,7 @@ export async function POST(request: Request) {
   ) {
     return NextResponse.json({ error: 'Google Drive archive is not configured' }, { status: 503 });
   }
-  if (!authorized(request))
+  if (!authorizedUploadStaff(request))
     return NextResponse.json({ error: 'Invalid staff access key' }, { status: 401 });
   try {
     const data = await request.json();

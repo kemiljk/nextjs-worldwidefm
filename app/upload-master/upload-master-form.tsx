@@ -62,6 +62,7 @@ type SubmissionPhase =
   | 'idle'
   | 'uploadingBlob'
   | 'uploadingRadioCult'
+  | 'uploadingSoundcloud'
   | 'uploadingMixcloud'
   | 'uploadingDrive'
   | 'updatingEpisode'
@@ -73,6 +74,7 @@ interface UploadMasterJobProps {
   jobNumber: number;
   /** Show a header with status and a remove button (only when several shows are queued). */
   showHeader: boolean;
+  soundcloudEnabled: boolean;
   driveEnabled: boolean;
   driveAccessKey: string;
   initialBroadcastDate: string;
@@ -98,6 +100,7 @@ const UploadMasterJob = forwardRef<UploadJobHandle, UploadMasterJobProps>(functi
   {
     jobNumber,
     showHeader,
+    soundcloudEnabled,
     driveEnabled,
     driveAccessKey,
     initialBroadcastDate,
@@ -277,8 +280,8 @@ const UploadMasterJob = forwardRef<UploadJobHandle, UploadMasterJobProps>(functi
       toast.error('Please select a show and add mastered audio');
       return 'skipped';
     }
-    if (driveEnabled && !driveAccessKey.trim()) {
-      toast.error('Enter the staff access key for Google Drive');
+    if ((driveEnabled || soundcloudEnabled) && !driveAccessKey.trim()) {
+      toast.error('Enter the staff access key');
       return 'skipped';
     }
 
@@ -361,6 +364,7 @@ const UploadMasterJob = forwardRef<UploadJobHandle, UploadMasterJobProps>(functi
             undefined,
         },
         regularHostIds: combinedHostIds,
+        soundcloudAccessKey: soundcloudEnabled ? driveAccessKey : undefined,
         driveAccessKey: driveEnabled ? driveAccessKey : undefined,
         onPhaseChange: setPhase,
         onDestinationResult: result => setDestinationResults(previous => [...previous, result]),
@@ -377,7 +381,10 @@ const UploadMasterJob = forwardRef<UploadJobHandle, UploadMasterJobProps>(functi
           broadcastDate: dateStr,
           episodeId: selectedEpisode.id,
           canCleanup: Boolean(
-            flowResult.mixcloudUrl && flowResult.radiocultMediaId && flowResult.archiveUpdated
+            !flowResult.soundcloudError &&
+              flowResult.mixcloudUrl &&
+              flowResult.radiocultMediaId &&
+              flowResult.archiveUpdated
           ),
         });
       } else if (!flowResult.shouldCleanupBlob) {
@@ -773,6 +780,7 @@ const UploadMasterJob = forwardRef<UploadJobHandle, UploadMasterJobProps>(functi
         <UploadProgressPanel
           phase={phase}
           results={destinationResults}
+          soundcloudEnabled={soundcloudEnabled}
           driveEnabled={driveEnabled}
         />
       )}
@@ -811,13 +819,15 @@ const UploadMasterJob = forwardRef<UploadJobHandle, UploadMasterJobProps>(functi
                 ? 'Preparing upload...'
                 : phase === 'uploadingRadioCult'
                   ? 'Uploading to RadioCult...'
-                  : phase === 'uploadingMixcloud'
-                    ? 'Uploading to Mixcloud...'
-                    : phase === 'uploadingDrive'
-                      ? 'Archiving to Google Drive...'
-                      : phase === 'updatingEpisode'
-                        ? 'Updating episode...'
-                        : 'Processing...'
+                  : phase === 'uploadingSoundcloud'
+                    ? 'Uploading to SoundCloud...'
+                    : phase === 'uploadingMixcloud'
+                      ? 'Uploading to Mixcloud...'
+                      : phase === 'uploadingDrive'
+                        ? 'Archiving to Google Drive...'
+                        : phase === 'updatingEpisode'
+                          ? 'Updating episode...'
+                          : 'Processing...'
               : 'Upload mastered audio'}
         </Button>
       </div>
@@ -835,7 +845,13 @@ interface QueuedJob {
  * result, and uploads run strictly one at a time so none can start while another
  * is still running.
  */
-export function UploadMasterForm({ driveEnabled = false }: { driveEnabled?: boolean }) {
+export function UploadMasterForm({
+  driveEnabled = false,
+  soundcloudEnabled = false,
+}: {
+  driveEnabled?: boolean;
+  soundcloudEnabled?: boolean;
+}) {
   const nextNumber = useRef(2);
   const [jobs, setJobs] = useState<QueuedJob[]>([{ id: 'job-1', number: 1 }]);
   const [statuses, setStatuses] = useState<Record<string, UploadJobStatus>>({});
@@ -920,7 +936,7 @@ export function UploadMasterForm({ driveEnabled = false }: { driveEnabled?: bool
 
   return (
     <div className='space-y-6'>
-      {driveEnabled && (
+      {(driveEnabled || soundcloudEnabled) && (
         <div className='space-y-2'>
           <Label htmlFor='drive-access-key'>Staff access key</Label>
           <Input
@@ -943,6 +959,7 @@ export function UploadMasterForm({ driveEnabled = false }: { driveEnabled?: bool
           }}
           jobNumber={job.number}
           showHeader={multiple}
+          soundcloudEnabled={soundcloudEnabled}
           driveEnabled={driveEnabled}
           driveAccessKey={driveAccessKey}
           initialBroadcastDate={dates[job.id] ?? ''}
@@ -990,10 +1007,12 @@ export function UploadMasterForm({ driveEnabled = false }: { driveEnabled?: bool
 function UploadProgressPanel({
   phase,
   results,
+  soundcloudEnabled,
   driveEnabled,
 }: {
   phase: SubmissionPhase;
   results: UploadDestinationResult[];
+  soundcloudEnabled: boolean;
   driveEnabled: boolean;
 }) {
   const steps: { phase: SubmissionPhase; label: string; description: string }[] = [
@@ -1007,6 +1026,15 @@ function UploadProgressPanel({
       label: 'Publishing to Mixcloud',
       description: 'This is usually the slowest part for large mastered files.',
     },
+    ...(soundcloudEnabled
+      ? [
+          {
+            phase: 'uploadingSoundcloud' as const,
+            label: 'Uploading to SoundCloud',
+            description: 'Sending the master, tags, and episode artwork.',
+          },
+        ]
+      : []),
     {
       phase: 'uploadingRadioCult',
       label: 'Sending to RadioCult',
@@ -1042,13 +1070,15 @@ function UploadProgressPanel({
       <div className='mt-3 space-y-3'>
         {steps.map((step, index) => {
           const destination =
-            step.phase === 'uploadingMixcloud'
-              ? 'Mixcloud'
-              : step.phase === 'uploadingRadioCult'
-                ? 'RadioCult'
-                : step.phase === 'uploadingDrive'
-                  ? 'Google Drive'
-                  : undefined;
+            step.phase === 'uploadingSoundcloud'
+              ? 'SoundCloud'
+              : step.phase === 'uploadingMixcloud'
+                ? 'Mixcloud'
+                : step.phase === 'uploadingRadioCult'
+                  ? 'RadioCult'
+                  : step.phase === 'uploadingDrive'
+                    ? 'Google Drive'
+                    : undefined;
           const result = results.find(item => item.destination === destination);
           const isDone = destination
             ? result?.success === true

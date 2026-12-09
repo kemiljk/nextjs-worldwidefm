@@ -1,0 +1,13 @@
+# Connect Upload Master to SoundCloud
+
+Upload Master uses the worldwide-fm account for every new master once enabled. It uses the Mixcloud title, normalized tags, and episode artwork. A master submitted before the end of broadcast stays private until the ten-minute publication job runs. A completed broadcast uploads publicly.
+
+1. Register an application while signed in to [SoundCloud for Developers](https://soundcloud.com/you/apps) with the Worldwide FM Artist Pro account. Register the exact redirect URI `https://www.worldwidefm.net/api/soundcloud/callback`.
+2. Configure the production deployment with `SOUNDCLOUD_CLIENT_ID`, `SOUNDCLOUD_CLIENT_SECRET`, and `SOUNDCLOUD_REDIRECT_URI`. Configure a private Upstash-compatible Redis database with `SOUNDCLOUD_REDIS_REST_URL` and `SOUNDCLOUD_REDIS_REST_TOKEN`. The Vercel integration’s native `KV_REST_API_URL` and `KV_REST_API_TOKEN` settings also work. Use a persistent database with eviction disabled. It holds rotating OAuth credentials, upload receipts, and scheduled releases. Use separate credentials and storage for development.
+3. Set the existing Upload Master settings `GOOGLE_DRIVE_STAFF_SECRET` (at least 43 characters) and `GOOGLE_DRIVE_BLOB_HOST` (the exact public audio Blob hostname), even if Drive archiving is disabled. Set `CRON_SECRET` for the publication job. Additional trusted HTTPS artwork hostnames can be listed in `SOUNDCLOUD_ARTWORK_HOSTS`, separated by commas.
+4. Deploy the callback. In a trusted terminal with the same SoundCloud and Redis settings, run `bun scripts/connect-soundcloud.ts`. Give the resulting 15-minute link to the account owner. Ellie signs in as worldwide-fm and approves once. The callback verifies the account and saves the credentials. Access tokens renew automatically.
+5. After the callback confirms the connection, set `SOUNDCLOUD_UPLOAD_ENABLED=true` and redeploy. Staff use the existing Upload Master access key. The release cron also uses this flag, so disabling it pauses pending releases.
+
+## Recover an interrupted upload
+
+The result includes the track URL on success. A failed destination keeps the temporary master available. Check SoundCloud before retrying an uncertain upload. Each episode has a Redis receipt at `wwfm:soundcloud:episode:<episodeId>`. A value of `uploading` means the submission may already have reached SoundCloud. After verifying that no request is still running and no track exists, an operator can remove that episode's reservation to permit another upload. If the track exists, keep the reservation until you have reconciled the track on the station account. For a private track, add its track URN to the sorted set `wwfm:soundcloud:pending` with the intended broadcast end time in Unix milliseconds.

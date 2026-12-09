@@ -21,7 +21,10 @@ export default async function UploadMasterPage() {
         Upload Mastered Audio
       </h1>
       <div className='bg-background border rounded-none p-6'>
-        <UploadMasterForm driveEnabled={process.env.GOOGLE_DRIVE_ARCHIVE_ENABLED === 'true'} />
+        <UploadMasterForm
+          soundcloudEnabled={process.env.SOUNDCLOUD_UPLOAD_ENABLED === 'true'}
+          driveEnabled={process.env.GOOGLE_DRIVE_ARCHIVE_ENABLED === 'true'}
+        />
       </div>
     </div>
   );
