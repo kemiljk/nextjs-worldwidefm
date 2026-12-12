@@ -97,8 +97,8 @@ const REPLAYS: Replay[] = [
     source: () =>
       mutate([
         [
-          'const shouldCleanupBlob = !mixcloudError && !radioCultError && !archiveError && !driveError;',
-          'const shouldCleanupBlob = !mixcloudError && !radioCultError && !driveError;',
+          'const shouldCleanupBlob =\n    !soundcloudError && !mixcloudError && !radioCultError && !archiveError && !driveError;',
+          'const shouldCleanupBlob =\n    !soundcloudError && !mixcloudError && !radioCultError && !driveError;',
         ],
       ]),
     expectBroken: ['rawAudioKeptOnAnyFailure'],
@@ -112,7 +112,10 @@ const REPLAYS: Replay[] = [
     name: 'mutant: Drive failure ignored by "complete"',
     source: () =>
       mutate([
-        ['    !result.radioCultError &&\n    !result.driveError\n', '    !result.radioCultError\n'],
+        [
+          '    !result.radioCultError &&\n    !result.soundcloudError &&\n    !result.driveError\n',
+          '    !result.radioCultError &&\n    !result.soundcloudError\n',
+        ],
       ]),
     expectBroken: ['completeMeansEverywhere'],
   },

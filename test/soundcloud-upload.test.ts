@@ -1,8 +1,14 @@
 import { afterEach, expect, it, mock, spyOn } from 'bun:test';
 import axios from 'axios';
+import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import { PassThrough } from 'node:stream';
 import type Multipart from 'form-data';
 import { uploadSoundcloud, publishDueSoundcloudTracks } from '@/lib/soundcloud-upload';
+
+type SoundcloudTrackResponse = {
+  urn: string;
+  permalink_url: string;
+};
 
 const commands: unknown[][] = [];
 let due: string[] = [];
@@ -59,20 +65,29 @@ it.each([
     headers: { 'content-type': 'image/jpeg' },
   });
   let received: FormData | undefined;
-  spyOn(axios, 'post').mockImplementation(async (_url, body) => {
-    const form = body as Multipart;
+  // Match axios.post's generic R return so tsc accepts the mock without any/ts-ignore.
+  async function mockSoundcloudPost<T = unknown, R = AxiosResponse<T>, D = unknown>(
+    _url: string,
+    data?: D,
+    _config?: AxiosRequestConfig<D>
+  ): Promise<R> {
+    const form = data as Multipart;
     const chunks: Buffer[] = [];
     const stream = form.pipe(new PassThrough());
     for await (const chunk of stream) chunks.push(Buffer.from(chunk));
     received = await new Response(Buffer.concat(chunks), { headers: form.getHeaders() }).formData();
     return {
       status: 201,
+      statusText: 'Created',
+      headers: {},
+      config: {} as AxiosResponse['config'],
       data: {
         urn: 'soundcloud:tracks:1',
         permalink_url: 'https://soundcloud.com/worldwide-fm/show',
       },
-    };
-  });
+    } as AxiosResponse<SoundcloudTrackResponse> as R;
+  }
+  spyOn(axios, 'post').mockImplementation(mockSoundcloudPost);
   const result = await uploadSoundcloud(fields, new AbortController().signal);
   expect(result.scheduled).toBe(sharing === 'private');
   expect(received!.get('track[sharing]')).toBe(sharing);
