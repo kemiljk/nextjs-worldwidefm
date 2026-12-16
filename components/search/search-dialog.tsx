@@ -4,9 +4,10 @@ import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge, badgeVariants } from '@/components/ui/badge';
 import {
   X,
+  Check,
   Search,
   Minus,
   Music2,
@@ -30,6 +31,7 @@ import { SEARCH_INITIAL_SIZE, SEARCH_PAGE_SIZE } from '@/lib/search-query';
 import styles from './search-dialog.module.css';
 
 interface SearchDialogProps {
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -66,7 +68,7 @@ async function fetchSearchPage(
   }>;
 }
 
-export default function SearchDialog({ open, onOpenChange }: SearchDialogProps) {
+export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchDialogProps) {
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm, 150);
@@ -325,6 +327,10 @@ export default function SearchDialog({ open, onOpenChange }: SearchDialogProps) 
       <DialogContent
         ref={dialogRef}
         aria-describedby={undefined}
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          triggerRef.current?.focus({ preventScroll: true });
+        }}
         onOpenAutoFocus={event => {
           event.preventDefault();
           if (window.matchMedia('(min-width: 640px)').matches) {
@@ -463,6 +469,7 @@ export default function SearchDialog({ open, onOpenChange }: SearchDialogProps) 
                           return (
                             <button
                               key={type}
+                              aria-pressed={selectedType === type}
                               onClick={() => handleFilterToggle({ type: 'types', slug: type })}
                               className={cn(
                                 'min-h-11 uppercase font-mono gap-3 rounded-full flex items-center px-3 py-2 w-full',
@@ -473,6 +480,9 @@ export default function SearchDialog({ open, onOpenChange }: SearchDialogProps) 
                             >
                               <Icon className='h-4 w-4' />
                               <span className='text-m8 leading-none'>{label}</span>
+                              {selectedType === type && (
+                                <Check className='ml-auto size-4' aria-hidden='true' />
+                              )}
                             </button>
                           );
                         })}
@@ -565,17 +575,21 @@ export default function SearchDialog({ open, onOpenChange }: SearchDialogProps) 
                           {selectedGenres.map(genreId => {
                             const genre = canonicalGenres.find(g => g.id === genreId);
                             return genre ? (
-                              <Badge
+                              <button
                                 key={`genre-${genreId}`}
-                                variant='secondary'
-                                className='group flex items-center gap-1 pr-1 bg-almostblack text-white dark:bg-white dark:text-almostblack cursor-pointer hover:bg-almostblack/80 dark:hover:bg-white/80'
+                                type='button'
+                                aria-label={`Remove ${genre.title} filter`}
+                                className={cn(
+                                  badgeVariants({ variant: 'secondary' }),
+                                  'group flex items-center gap-1 pr-1 bg-almostblack text-white dark:bg-white dark:text-almostblack cursor-pointer hover:bg-almostblack/80 dark:hover:bg-white/80'
+                                )}
                                 onClick={() =>
                                   setSelectedGenres(prev => prev.filter(id => id !== genreId))
                                 }
                               >
                                 <span className='text-m8 uppercase'>{genre.title}</span>
                                 <X className='h-3 w-3 opacity-60 group-hover:opacity-100' />
-                              </Badge>
+                              </button>
                             ) : null;
                           })}
                           {selectedLocations.map(locationId => {
@@ -583,33 +597,41 @@ export default function SearchDialog({ open, onOpenChange }: SearchDialogProps) 
                               (l: any) => l.id === locationId
                             );
                             return location ? (
-                              <Badge
+                              <button
                                 key={`location-${locationId}`}
-                                variant='secondary'
-                                className='group flex items-center gap-1 pr-1 bg-almostblack text-white dark:bg-white dark:text-almostblack cursor-pointer hover:bg-almostblack/80 dark:hover:bg-white/80'
+                                type='button'
+                                aria-label={`Remove ${location.title} filter`}
+                                className={cn(
+                                  badgeVariants({ variant: 'secondary' }),
+                                  'group flex items-center gap-1 pr-1 bg-almostblack text-white dark:bg-white dark:text-almostblack cursor-pointer hover:bg-almostblack/80 dark:hover:bg-white/80'
+                                )}
                                 onClick={() =>
                                   setSelectedLocations(prev => prev.filter(id => id !== locationId))
                                 }
                               >
                                 <span className='text-m8 uppercase'>{location.title}</span>
                                 <X className='h-3 w-3 opacity-60 group-hover:opacity-100' />
-                              </Badge>
+                              </button>
                             ) : null;
                           })}
                           {selectedHosts.map(hostId => {
                             const host = availableFilters.hosts?.find((h: any) => h.id === hostId);
                             return host ? (
-                              <Badge
+                              <button
                                 key={`host-${hostId}`}
-                                variant='secondary'
-                                className='group flex items-center gap-1 pr-1 bg-almostblack text-white dark:bg-white dark:text-almostblack cursor-pointer hover:bg-almostblack/80 dark:hover:bg-white/80'
+                                type='button'
+                                aria-label={`Remove ${host.title} filter`}
+                                className={cn(
+                                  badgeVariants({ variant: 'secondary' }),
+                                  'group flex items-center gap-1 pr-1 bg-almostblack text-white dark:bg-white dark:text-almostblack cursor-pointer hover:bg-almostblack/80 dark:hover:bg-white/80'
+                                )}
                                 onClick={() =>
                                   setSelectedHosts(prev => prev.filter(id => id !== hostId))
                                 }
                               >
                                 <span className='text-m8 uppercase'>{host.title}</span>
                                 <X className='h-3 w-3 opacity-60 group-hover:opacity-100' />
-                              </Badge>
+                              </button>
                             ) : null;
                           })}
                         </div>

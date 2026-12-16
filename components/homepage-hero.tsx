@@ -6,9 +6,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { formatLondonBroadcastTime, parseBroadcastDateTime } from '@/lib/date-utils';
 import { formatDateShort } from '@/lib/utils';
 import { GenreObject } from '@/lib/cosmic-config';
-import { PlayButton } from '@/components/play-button';
 import { HighlightedText } from '@/components/ui/highlighted-text';
 import { useMediaPlayer } from '@/components/providers/media-player-provider';
+import { PlayButton } from '@/components/play-button';
 import { HeroImage, ResponsiveCardImage } from '@/components/ui/optimized-image';
 import { getVideoThumbnailUrl } from '@/lib/video-thumbnail';
 
@@ -84,25 +84,6 @@ const HeroItem = ({
               aspectRatio={1}
               mobileMaxWidth={800}
             />
-            {shouldShowPlayButton && (
-              <div className='absolute bottom-4 right-4 z-30 opacity-0 group-hover:opacity-100 transition-opacity'>
-                <button
-                  onClick={handlePlayPause}
-                  className='text-white bg-almostblack rounded-full w-12 h-12 flex items-center justify-center transition-colors hover:bg-almostblack/80'
-                  aria-label={isCurrentlyPlaying ? 'Pause' : 'Play'}
-                >
-                  {isCurrentlyPlaying ? (
-                    <svg className='w-5 h-5' fill='currentColor' viewBox='0 0 24 24'>
-                      <path d='M6 4h4v16H6V4zm8 0h4v16h-4V4z' />
-                    </svg>
-                  ) : (
-                    <svg className='w-5 h-5 ml-0.5' fill='currentColor' viewBox='0 0 24 24'>
-                      <path d='M8 5v14l11-7z' />
-                    </svg>
-                  )}
-                </button>
-              </div>
-            )}
           </div>
           <div className='absolute bottom-0 left-0 right-0 flex bg-linear-to-t from-almostblack to-transparent h-1/2 flex-col p-4 flex-1 justify-end'>
             <div className='bg-almostblack uppercase text-white w-fit text-h8 leading-none font-display pt-1 px-1 text-left'>
@@ -141,6 +122,25 @@ const HeroItem = ({
           </div>
         </CardContent>
       </Link>
+      {shouldShowPlayButton && (
+        <div className='absolute top-4 right-4 z-30 card-play-control'>
+          <button
+            onClick={handlePlayPause}
+            className='text-white bg-almostblack rounded-full w-12 h-12 flex items-center justify-center transition-colors hover:bg-almostblack/80'
+            aria-label={`${isCurrentlyPlaying ? 'Pause' : 'Play'} ${item.title}`}
+          >
+            {isCurrentlyPlaying ? (
+              <svg className='w-5 h-5' fill='currentColor' viewBox='0 0 24 24'>
+                <path d='M6 4h4v16H6V4zm8 0h4v16h-4V4z' />
+              </svg>
+            ) : (
+              <svg className='w-5 h-5 ml-0.5' fill='currentColor' viewBox='0 0 24 24'>
+                <path d='M8 5v14l11-7z' />
+              </svg>
+            )}
+          </button>
+        </div>
+      )}
     </Card>
   );
 };

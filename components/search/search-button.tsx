@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Search } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -9,12 +9,14 @@ const loadSearchDialog = () => import('./search-dialog');
 const SearchDialog = dynamic(loadSearchDialog);
 
 export function SearchButton() {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
 
   return (
     <>
       <Button
+        ref={triggerRef}
         aria-label='Open search'
         variant='ghost'
         onPointerEnter={() => void loadSearchDialog()}
@@ -27,7 +29,7 @@ export function SearchButton() {
       >
         <Search className='shrink-0 overflow-visible' />
       </Button>
-      {hasOpened && <SearchDialog open={open} onOpenChange={setOpen} />}
+      {hasOpened && <SearchDialog triggerRef={triggerRef} open={open} onOpenChange={setOpen} />}
     </>
   );
 }

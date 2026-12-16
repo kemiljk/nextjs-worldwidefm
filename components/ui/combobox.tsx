@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ChevronsUpDown } from 'lucide-react';
+import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -63,6 +63,7 @@ export function Combobox({
         <Button
           variant='outline'
           role='combobox'
+          aria-label={selectedLabels.length ? `${placeholder}, ${displayText}` : placeholder}
           aria-expanded={open}
           className={cn(
             'w-full justify-between border-almostblack dark:border-white text-almostblack dark:text-white',
@@ -95,6 +96,12 @@ export function Combobox({
                   className='rounded-[90px] cursor-pointer'
                 >
                   {option.label}
+                  {value.includes(option.value) && (
+                    <>
+                      <Check className='ml-auto size-4' aria-hidden='true' />
+                      <span className='sr-only'>Selected</span>
+                    </>
+                  )}
                 </CommandItem>
               ))}
             </CommandGroup>

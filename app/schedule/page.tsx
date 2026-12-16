@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Metadata } from 'next';
 import { connection } from 'next/server';
 import { generateScheduleMetadata } from '@/lib/metadata-utils';
@@ -11,7 +12,7 @@ export const generateMetadata = async (): Promise<Metadata> => {
   return generateScheduleMetadata();
 };
 
-export default async function SchedulePage() {
+async function WeeklySchedule() {
   await connection();
 
   const [{ scheduleItems, dayDates, dayOrder, isActive, error }, user] = await Promise.all([
@@ -24,22 +25,34 @@ export default async function SchedulePage() {
   ).map(reminder => reminder.key);
 
   return (
+    <ScheduleDisplay
+      scheduleItems={scheduleItems}
+      dayDates={dayDates}
+      dayOrder={dayOrder}
+      isActive={isActive}
+      error={error}
+      savedReminderKeys={savedReminderKeys}
+    />
+  );
+}
+
+export default function SchedulePage() {
+  return (
     <div className='min-h-screen bg-white pb-40 dark:bg-black'>
-      <div className=''>
-        <div className='relative w-full pt-10 overflow-hidden'>
-          <div className='relative left-0 w-full px-5 z-1 '>
-            <PageHeader title='schedule' />
-          </div>
+      <div className='relative w-full pt-10 overflow-hidden'>
+        <div className='relative left-0 w-full px-5 z-1'>
+          <PageHeader title='schedule' />
         </div>
-        <ScheduleDisplay
-          scheduleItems={scheduleItems}
-          dayDates={dayDates}
-          dayOrder={dayOrder}
-          isActive={isActive}
-          error={error}
-          savedReminderKeys={savedReminderKeys}
-        />
       </div>
+      <Suspense
+        fallback={
+          <p role='status' className='px-5 font-mono text-sm uppercase'>
+            Loading schedule…
+          </p>
+        }
+      >
+        <WeeklySchedule />
+      </Suspense>
     </div>
   );
 }

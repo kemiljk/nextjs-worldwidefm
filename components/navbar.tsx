@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Menu, User, X } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import DiscordButton from './discord-button';
 import Logo from './logo';
 import { SearchButton } from './search/search-button';
 import { useAuth } from '@/cosmic/blocks/user-management/AuthContext';
@@ -241,9 +242,15 @@ export default function Navbar({ navItems, initialUser = null, socialLinks = [] 
                       </Link>
                     </li>
                   ))}
+                  <li>
+                    <DiscordButton inMenu />
+                  </li>
                 </ul>
               </nav>
-              <SocialIcons links={socialLinks} className='px-2 py-3' />
+              <SocialIcons
+                links={socialLinks.filter(link => link.label !== 'Discord')}
+                className='px-2 py-3'
+              />
             </SheetContent>
           </Sheet>
         </div>

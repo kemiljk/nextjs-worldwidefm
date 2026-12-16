@@ -210,8 +210,8 @@ export const ShowCard: React.FC<ShowCardProps> = ({
 
   return (
     <div className={`${borderClass} ${SHOW_CARD_LAYOUT.frame} ${className}`}>
-      <Link href={slug} className='block'>
-        <div className={`${SHOW_CARD_LAYOUT.media} cursor-pointer`}>
+      <div className={SHOW_CARD_LAYOUT.media}>
+        <Link href={slug} className='block h-full'>
           <div className='absolute inset-0 bg-black opacity-0 group-hover:opacity-50 transition-opacity pointer-events-none z-10' />
           <ResponsiveCardImage
             src={showImage}
@@ -226,24 +226,24 @@ export const ShowCard: React.FC<ShowCardProps> = ({
               <Bookmark className='w-3 h-3 text-white dark:text-almostblack fill-current' />
             </div>
           )}
-          {isMounted && shouldShowPlayButton && (
-            <div className='absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-20'>
-              <button
-                className={`${playButtonBgClass} rounded-full w-10 h-10 flex items-center justify-center transition-colors cursor-pointer`}
-                style={{ minWidth: 40, minHeight: 40 }}
-                onClick={handlePlayPause}
-                aria-label={isCurrentlyPlaying ? 'Pause show' : 'Play show'}
-              >
-                {isCurrentlyPlaying ? (
-                  <Pause fill='white' className={`w-4 h-4 ${playButtonIconClass}`} />
-                ) : (
-                  <Play fill='white' className={`w-4 h-4 ${playButtonIconClass} pl-0.5`} />
-                )}
-              </button>
-            </div>
-          )}
-        </div>
-      </Link>
+        </Link>
+        {isMounted && shouldShowPlayButton && (
+          <div className='absolute bottom-2 right-2 card-play-control z-20'>
+            <button
+              className={`${playButtonBgClass} rounded-full w-10 h-10 flex items-center justify-center transition-colors cursor-pointer`}
+              style={{ minWidth: 40, minHeight: 40 }}
+              onClick={handlePlayPause}
+              aria-label={`${isCurrentlyPlaying ? 'Pause' : 'Play'} ${showName}`}
+            >
+              {isCurrentlyPlaying ? (
+                <Pause fill='white' className={`w-4 h-4 ${playButtonIconClass}`} />
+              ) : (
+                <Play fill='white' className={`w-4 h-4 ${playButtonIconClass} pl-0.5`} />
+              )}
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className={SHOW_CARD_LAYOUT.details}>
         <Link href={slug} className='block'>

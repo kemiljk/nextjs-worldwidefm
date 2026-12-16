@@ -432,3 +432,21 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* Keep playback visible on small screens and touch-capable devices. */
+@media (min-width: 48rem) and (hover: hover) and (not (any-pointer: coarse)) {
+  .card-play-control {
+    opacity: 0;
+  }
+
+  .group:hover .card-play-control,
+  .card-play-control:focus-within {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .card-play-control {
+      transition: opacity 150ms;
+    }
+  }
+}
