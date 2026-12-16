@@ -81,6 +81,27 @@ const nextConfig = {
   // Blob's OIDC dependency loads CLI path discovery. Bundling it changes
   // require.main and can crash upload routes before they can return JSON.
   serverExternalPackages: ['prettier', '@react-email/render', '@vercel/blob'],
+  async redirects() {
+    return [
+      { source: '/discoveries', destination: '/discoveries/index.html', permanent: false },
+    ];
+  },
+  async rewrites() {
+    const discoveries = [
+      {
+        type: 'host',
+        value: process.env.NODE_ENV === 'development'
+          ? 'discoveries\\.(?:worldwidefm\\.net|localhost)'
+          : 'discoveries\\.worldwidefm\\.net',
+      },
+    ];
+    return {
+      beforeFiles: [
+        { source: '/', has: discoveries, destination: '/discoveries/index.html' },
+        { source: '/assets/:path*', has: discoveries, destination: '/discoveries/assets/:path*' },
+      ],
+    };
+  },
   async headers() {
     return [
       {

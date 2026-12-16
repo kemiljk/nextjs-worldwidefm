@@ -146,6 +146,19 @@ export interface MembershipPromoConfig {
   button_text?: string;
 }
 
+export interface Announcement {
+  id: string;
+  title: string;
+  metadata: {
+    image?: { url: string };
+    body?: string;
+    button_text?: string;
+    button_url?: string;
+    start_date?: string;
+    end_date?: string;
+  };
+}
+
 export interface CosmicHomepageData {
   slug: 'homepage';
   title: 'Homepage';
@@ -153,7 +166,7 @@ export interface CosmicHomepageData {
   metadata: {
     seo?: any;
     display_announcement?: boolean;
-    announcement?: string;
+    announcement?: Announcement | string;
     display_hero_items?: boolean;
     heroLayout: 'Split' | 'FullWidth' | 'Full Width' | 'Carousel' | string;
     heroItems: HomepageHeroItem[];

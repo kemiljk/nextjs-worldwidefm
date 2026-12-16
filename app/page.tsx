@@ -20,6 +20,8 @@ import LocationSelector, { type LocationOption } from '@/components/location-sel
 import { getPublicFacet } from '@/lib/public-facets';
 import FeaturedSections from '@/components/featured-sections';
 import { PageOrderItem } from '@/lib/cosmic-types';
+import HomepageAnnouncement from '@/components/homepage-announcement';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 import HomepageHero from '@/components/homepage-hero';
 import LatestEpisodes from '@/components/latest-episodes';
 import UpcomingEpisodes from '@/components/upcoming-episodes';
@@ -412,6 +414,10 @@ async function HomeContent() {
     listenBackOnly: true,
   });
 
+  const announcement =
+    homepageData?.metadata?.display_announcement === true
+      ? homepageData.metadata.announcement
+      : null;
   const displayHeroItems = homepageData?.metadata?.display_hero_items ?? false;
   const heroLayout = homepageData?.metadata?.heroLayout;
   const heroItemsRaw = homepageData?.metadata?.heroItems || [];
@@ -531,8 +537,27 @@ async function HomeContent() {
 
   return (
     <div className='w-full min-h-screen'>
+      {announcement &&
+        typeof announcement !== 'string' &&
+        announcement.id &&
+        announcement.title &&
+        /^https:\/\//i.test(announcement.metadata?.button_url || '') &&
+        URL.canParse(announcement.metadata.button_url!) && (
+          <HomepageAnnouncement
+            announcement={{
+              id: announcement.id,
+              title: announcement.title,
+              metadata: {
+                ...announcement.metadata,
+                body: sanitizeHtml(announcement.metadata.body || '', {
+                  allowedTags: ['p', 'br', 'strong', 'em'],
+                  allowedAttributes: [],
+                }),
+              },
+            }}
+          />
+        )}
       <div className='mt-8 mb-12'>
-        {}
         {displayHeroItems && heroLayout && heroItems.length > 0 && (
           <Suspense>
             <HomepageHero heroLayout={heroLayout} heroItems={heroItems} />
