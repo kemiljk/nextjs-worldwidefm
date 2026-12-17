@@ -5,6 +5,13 @@ const tick=ts=>{if(!due){due=ts;L=ts-Q}if(ts>=due-4){let t=L+Q;if(ts-t>1.4*Q)t+=
 // Web views can suspend animation frames from launch. Advance just the opening
 // and deep-link transitions while hidden, then let native frames resume.
 const cancelNative=window.cancelAnimationFrame.bind(window),startupEnd=PN()+12000;
+// Hidden WebKit previews also pause the artist profile's CSS fade.
+if(document.hidden&&window.__SLUG){
+ const style=document.createElement('style');
+ style.textContent='body.hostpg #picker,body.hostpg #picker *{transition:none!important;animation:none!important}';
+ document.head.append(style);
+ document.addEventListener('visibilitychange',()=>style.remove(),{once:true});
+}
 function nextFrame(){
  if(!document.hidden||PN()>=startupEnd){RAF(tick);return}
  const id=RAF(ts=>{clearTimeout(timer);tick(ts)});
