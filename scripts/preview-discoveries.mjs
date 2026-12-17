@@ -10,7 +10,9 @@ const server = Bun.serve({
   port: 3010,
   fetch(request) {
     const { pathname } = new URL(request.url);
-    const file = files.get(pathname === '/' ? '/index.html' : pathname);
+    const file = files.get(
+      pathname === '/' || /^\/[a-z0-9-]+$/i.test(pathname) ? '/index.html' : pathname
+    );
     return file ? new Response(file) : new Response('Not found', { status: 404 });
   },
 });

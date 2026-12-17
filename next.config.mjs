@@ -5,6 +5,16 @@ try {
   // ignore error
 }
 
+const discoveries = [
+  {
+    type: 'host',
+    value:
+      process.env.NODE_ENV === 'development'
+        ? 'discoveries\\.(?:worldwidefm\\.net|localhost)'
+        : 'discoveries\\.worldwidefm\\.net',
+  },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -83,46 +93,68 @@ const nextConfig = {
   serverExternalPackages: ['prettier', '@react-email/render', '@vercel/blob'],
   async redirects() {
     return [
-      { source: '/discoveries', destination: '/discoveries/index.html', permanent: false },
+      {
+        source: '/discoveries',
+        missing: discoveries,
+        destination: '/discoveries/index.html',
+        permanent: false,
+      },
     ];
   },
   async rewrites() {
-    const discoveries = [
-      {
-        type: 'host',
-        value: process.env.NODE_ENV === 'development'
-          ? 'discoveries\\.(?:worldwidefm\\.net|localhost)'
-          : 'discoveries\\.worldwidefm\\.net',
-      },
-    ];
     return {
       beforeFiles: [
+        {
+          source: '/:slug([a-zA-Z0-9-]+)',
+          has: discoveries,
+          destination: '/discoveries/index.html',
+        },
+        { source: '/index.html', has: discoveries, destination: '/discoveries/index.html' },
+        {
+          source: '/card-assets/:path*',
+          has: discoveries,
+          destination: '/discoveries/card-assets/:path*',
+        },
         { source: '/', has: discoveries, destination: '/discoveries/index.html' },
         { source: '/assets/:path*', has: discoveries, destination: '/discoveries/assets/:path*' },
       ],
     };
   },
   async headers() {
+    const policy = isDiscoveries =>
+      [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://widget.mixcloud.com https://player-widget.mixcloud.com https://static.cloudflareinsights.com https://connect.facebook.net https://www.googletagmanager.com https://cdn.socket.io https://plausible.io https://va.vercel-scripts.com" +
+          (isDiscoveries ? ' https://www.youtube.com' : ''),
+        "frame-src 'self' https://www.mixcloud.com https://widget.mixcloud.com https://player-widget.mixcloud.com https://www.youtube.com https://player.vimeo.com https://w.soundcloud.com" +
+          (isDiscoveries ? ' https://bandcamp.com https://www.youtube-nocookie.com' : ''),
+        "child-src 'self' https://www.mixcloud.com https://widget.mixcloud.com https://player-widget.mixcloud.com https://www.youtube.com https://player.vimeo.com https://w.soundcloud.com" +
+          (isDiscoveries ? ' https://bandcamp.com https://www.youtube-nocookie.com' : ''),
+        "connect-src 'self' https://api.mixcloud.com https://widget.mixcloud.com https://player-widget.mixcloud.com https://api.radiocult.fm https://stream.radiocult.fm https://worldwide-fm.radiocult.fm wss://api.radiocult.fm https://static.cloudflareinsights.com https://api.cosmicjs.com https://*.mixcloud.com https://plausible.io https://vercel.com https://*.blob.vercel-storage.com https://va.vercel-scripts.com",
+        "img-src 'self' data: https: blob:",
+        "media-src 'self' https://worldwide-fm.radiocult.fm http://worldwide-fm.radiocult.fm https: blob:",
+        "style-src 'self' 'unsafe-inline' https:",
+        "font-src 'self' https: data:",
+      ].join('; ');
+    const csp = enabled => ({ key: 'Content-Security-Policy', value: policy(enabled) });
     return [
+      { source: '/(.*)', missing: discoveries, headers: [csp(false)] },
       {
         source: '/(.*)',
+        has: discoveries,
         headers: [
-          {
-            key: 'Content-Security-Policy',
-            value: [
-              "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://widget.mixcloud.com https://player-widget.mixcloud.com https://static.cloudflareinsights.com https://connect.facebook.net https://www.googletagmanager.com https://cdn.socket.io https://plausible.io https://va.vercel-scripts.com",
-              "frame-src 'self' https://www.mixcloud.com https://widget.mixcloud.com https://player-widget.mixcloud.com https://www.youtube.com https://player.vimeo.com https://w.soundcloud.com",
-              "child-src 'self' https://www.mixcloud.com https://widget.mixcloud.com https://player-widget.mixcloud.com https://www.youtube.com https://player.vimeo.com https://w.soundcloud.com",
-              "connect-src 'self' https://api.mixcloud.com https://widget.mixcloud.com https://player-widget.mixcloud.com https://api.radiocult.fm https://stream.radiocult.fm https://worldwide-fm.radiocult.fm wss://api.radiocult.fm https://static.cloudflareinsights.com https://api.cosmicjs.com https://*.mixcloud.com https://plausible.io https://vercel.com https://*.blob.vercel-storage.com https://va.vercel-scripts.com",
-              "img-src 'self' data: https: blob:",
-              "media-src 'self' https://worldwide-fm.radiocult.fm http://worldwide-fm.radiocult.fm https: blob:",
-              "style-src 'self' 'unsafe-inline' https:",
-              "font-src 'self' https: data:",
-            ].join('; '),
-          },
+          csp(true),
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
+      ...['assets', 'card-assets'].map(folder => ({
+        source: '/' + folder + '/:path*',
+        has: discoveries,
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+        ],
+      })),
     ];
   },
 };
