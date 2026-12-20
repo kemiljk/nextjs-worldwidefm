@@ -55,7 +55,7 @@ async function main() {
         if (!hostsBefore.includes(match.host))
           changes.push({ episode, host: match.host, hostsBefore });
       }
-      if (skip + episodes.length >= result.total || !episodes.length) break;
+      if (skip + episodes.length >= (result.total ?? Infinity) || !episodes.length) break;
     }
   }
   console.log(

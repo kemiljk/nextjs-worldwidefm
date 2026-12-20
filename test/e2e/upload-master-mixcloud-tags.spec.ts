@@ -1,3 +1,4 @@
+import { openUploadMaster } from './upload-page';
 import { expect, test, type Page } from '@playwright/test';
 
 const MP3 = {
@@ -77,9 +78,7 @@ test('usernames from the submission form can be tagged without a host profile', 
     page,
     'Jo @jo_bloggs and Sam https://www.mixcloud.com/Sam-S/ email sam@example.com'
   );
-  const hydrated = page.waitForResponse('**/api/live/current**');
-  await page.goto('/upload-master');
-  await hydrated;
+  await openUploadMaster(page);
 
   const job = page.getByTestId('upload-job-1');
   await job.getByLabel('Broadcast date').fill('2099-01-01');

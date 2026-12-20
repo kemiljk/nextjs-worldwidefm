@@ -223,20 +223,10 @@ export function getUKTimezoneAbbreviation(date: Date = new Date()): string {
     return '[GMT]';
   }
 
-  try {
-    const formatter = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Europe/London',
-      timeZoneName: 'short',
-    });
-
-    const parts = formatter.formatToParts(date);
-    const tzPart = parts.find(part => part.type === 'timeZoneName');
-
-    return tzPart ? `[${tzPart.value}]` : '[GMT]';
-  } catch (error) {
-    console.error('Error formatting timezone abbreviation:', error);
-    return '[GMT]';
-  }
+  // ICU versions can spell the same zone GMT or GMT+0. Derive the label
+  // from London's wall clock so the server and browser render identical text.
+  const { hour } = getLondonWallClockParts(date.getTime());
+  return hour === date.getUTCHours() ? '[GMT]' : '[BST]';
 }
 
 /**
@@ -253,13 +243,7 @@ export function formatLondonBroadcastTime(date: Date): string {
 }
 
 export type UkWeekday =
-  | 'Monday'
-  | 'Tuesday'
-  | 'Wednesday'
-  | 'Thursday'
-  | 'Friday'
-  | 'Saturday'
-  | 'Sunday';
+  'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday';
 
 export const UK_WEEK_DAYS: UkWeekday[] = [
   'Monday',

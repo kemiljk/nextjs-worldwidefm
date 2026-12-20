@@ -68,9 +68,8 @@ mock.module('@/lib/cosmic-config', () => ({
   },
 }));
 
-const { login, getAuthUser, getUserData, logoutUser, refreshMemberSession } = await import(
-  '@/cosmic/blocks/user-management/actions'
-);
+const { login, getAuthUser, getUserData, logoutUser, refreshMemberSession } =
+  await import('@/cosmic/blocks/user-management/actions');
 
 async function signIn() {
   const form = new FormData();

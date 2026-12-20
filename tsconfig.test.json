@@ -2,7 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "target": "ES2022",
-    "types": ["bun-types"]
+    "types": ["bun-types", "next"]
   },
   "include": ["test/**/*.ts"],
   "exclude": ["node_modules", "test/e2e", "test/e2e-live"]

@@ -1,12 +1,7 @@
 export type ContentType = 'episodes' | 'posts' | 'events' | 'videos' | 'takeovers' | 'hosts-series';
 
 export type FilterCategory =
-  | 'genres'
-  | 'locations'
-  | 'hosts'
-  | 'takeovers'
-  | 'types'
-  | 'categories';
+  'genres' | 'locations' | 'hosts' | 'takeovers' | 'types' | 'categories';
 
 export interface FilterItem {
   id: string;

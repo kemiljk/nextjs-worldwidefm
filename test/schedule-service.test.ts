@@ -1,8 +1,7 @@
 import { describe, it, expect, mock } from 'bun:test';
 mock.module('server-only', () => ({}));
-const { parseDurationToSeconds, selectCurrentScheduleShow } = await import(
-  '@/lib/schedule-service'
-);
+const { parseDurationToSeconds, selectCurrentScheduleShow } =
+  await import('@/lib/schedule-service');
 import type { ScheduleShow } from '@/lib/types/schedule';
 
 describe('parseDurationToSeconds', () => {

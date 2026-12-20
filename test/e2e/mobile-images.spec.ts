@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test.use({
+  // Desktop Chrome now supplies a separate 1920px screen, used before viewport layout.
+  screen: { width: 390, height: 844 },
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 3,
   isMobile: true,

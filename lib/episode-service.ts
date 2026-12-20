@@ -60,9 +60,8 @@ async function fetchEpisodesFromCosmic(
   sort: string = '-metadata.broadcast_date'
 ): Promise<{ objects: EpisodeObject[]; total: number }> {
   if (typeof window === 'undefined') {
-    const { fetchEpisodesFromCosmic: fetchEpisodesCached } = await import(
-      './episode-service.server'
-    );
+    const { fetchEpisodesFromCosmic: fetchEpisodesCached } =
+      await import('./episode-service.server');
     return fetchEpisodesCached(query, baseLimit, offset, sort);
   }
 
@@ -85,9 +84,8 @@ async function fetchRandomEpisodesFromCosmic(
   fetchLimit: number
 ): Promise<EpisodeObject[]> {
   if (typeof window === 'undefined') {
-    const { fetchRandomEpisodesFromCosmic: fetchRandomCached } = await import(
-      './episode-service.server'
-    );
+    const { fetchRandomEpisodesFromCosmic: fetchRandomCached } =
+      await import('./episode-service.server');
     return fetchRandomCached(query, fetchLimit);
   }
 
@@ -537,9 +535,8 @@ export async function getEpisodeBySlug(
 ): Promise<EpisodeObject | null> {
   if (typeof window === 'undefined') {
     if (options.includeDrafts) return fetchEpisodeBySlugFromCosmic(slug, options);
-    const { fetchEpisodeBySlugFromCosmic: fetchPublishedEpisode } = await import(
-      './episode-service.server'
-    );
+    const { fetchEpisodeBySlugFromCosmic: fetchPublishedEpisode } =
+      await import('./episode-service.server');
     const episode = await fetchPublishedEpisode(slug, false);
     if (episode) {
       return episode;

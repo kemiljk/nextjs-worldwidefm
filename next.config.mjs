@@ -20,6 +20,8 @@ const nextConfig = {
   reactStrictMode: true,
   turbopack: { root: import.meta.dirname },
   cacheComponents: true,
+  // Keep existing link prefetch behaviour during the Next 16.5 upgrade.
+  partialPrefetching: false,
   cacheLife: {
     // Hero changes weekly - 15min revalidate ensures updates show within reasonable time
     hero: { stale: 60, revalidate: 900, expire: 3600 },

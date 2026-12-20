@@ -1,3 +1,4 @@
+import { openUploadMaster } from './upload-page';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const MP3 = {
@@ -85,12 +86,6 @@ async function setUpShow(job: Locator, date: string, title: string) {
   await job.getByPlaceholder('Search shows on this date').fill(title);
   await job.getByText(title).first().click();
   await job.locator('input[type="file"]').setInputFiles(MP3);
-}
-
-async function openUploadMaster(page: Page) {
-  const hydrated = page.waitForResponse('**/api/live/current**');
-  await page.goto('/upload-master');
-  await hydrated;
 }
 
 test.describe('upload several masters on one page', () => {

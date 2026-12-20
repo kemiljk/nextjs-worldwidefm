@@ -26,9 +26,7 @@ export function isValidPassword(password: unknown): password is string {
 }
 
 export type CredentialsResult =
-  | { status: 'ok'; user: any }
-  | { status: 'unverified' }
-  | { status: 'invalid' };
+  { status: 'ok'; user: any } | { status: 'unverified' } | { status: 'invalid' };
 
 export async function verifyCredentials(
   email: string,

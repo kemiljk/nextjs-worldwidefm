@@ -79,8 +79,8 @@ export const INVARIANTS: Invariant[] = [
       ((isOk(t.answers.mixcloud) || isOk(t.answers.radiocult)) &&
         Boolean(
           t.archiveBody?.radiocult_media_id ||
-            t.archiveBody?.mixcloud_pending_url ||
-            t.archiveBody?.player
+          t.archiveBody?.mixcloud_pending_url ||
+          t.archiveBody?.player
         )),
   },
   {

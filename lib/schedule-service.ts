@@ -43,10 +43,10 @@ export function parseDurationToSeconds(duration: string | null | undefined): num
 function isEpisodeObject(value: unknown): value is EpisodeObject {
   return Boolean(
     value &&
-      typeof value === 'object' &&
-      'type' in value &&
-      (value as { type?: string }).type === 'episode' &&
-      'metadata' in value
+    typeof value === 'object' &&
+    'type' in value &&
+    (value as { type?: string }).type === 'episode' &&
+    'metadata' in value
   );
 }
 

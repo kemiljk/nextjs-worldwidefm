@@ -1,3 +1,4 @@
+import { visitHomepage } from './homepage';
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -91,7 +92,7 @@ async function prepare(page: Page, mode: 'fail' | 'freeze' | 'pending') {
     }
     return route.fulfill({ headers, contentType: 'video/mp2t', path: join(fixtures, file) });
   });
-  await page.goto('/');
+  await visitHomepage(page);
   await expect(page.getByTestId('live-player-label')).toHaveText('Test show');
   // The dev server loads hls.js asynchronously. Clicking before it arrives is
   // intentionally allowed to start MP3, so wait for the client module here.

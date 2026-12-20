@@ -382,9 +382,9 @@ const UploadMasterJob = forwardRef<UploadJobHandle, UploadMasterJobProps>(functi
           episodeId: selectedEpisode.id,
           canCleanup: Boolean(
             !flowResult.soundcloudError &&
-              flowResult.mixcloudUrl &&
-              flowResult.radiocultMediaId &&
-              flowResult.archiveUpdated
+            flowResult.mixcloudUrl &&
+            flowResult.radiocultMediaId &&
+            flowResult.archiveUpdated
           ),
         });
       } else if (!flowResult.shouldCleanupBlob) {

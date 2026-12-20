@@ -60,62 +60,56 @@ export async function getAllSearchableContent(limit?: number): Promise<SearchRes
           metadata: post.metadata,
         };
       }),
-      ...showsResponse.shows.map(
-        (show): EpisodeSearchResult => ({
-          id: show.id,
-          title: show.title,
-          slug: show.slug,
-          type: 'episodes',
-          description: show.metadata?.description || '',
-          excerpt: show.metadata?.subtitle || '',
-          image:
-            show.metadata?.external_image_url ||
-            show.metadata?.image?.imgix_url ||
-            '/image-placeholder.png',
-          date: show.metadata?.broadcast_date || '',
-          genres: normalizeFilterItems(show.metadata?.genres || []),
-          locations: normalizeFilterItems(show.metadata?.locations || []),
-          hosts: normalizeFilterItems(show.metadata?.regular_hosts || []),
-          takeovers: normalizeFilterItems(show.metadata?.takeovers || []),
-          duration: show.metadata?.duration ?? undefined,
-          broadcastTime: show.metadata?.broadcast_time ?? undefined,
-          featured: show.metadata?.featured_on_homepage,
-          metadata: show.metadata,
-        })
-      ),
-      ...(hostsResponse.shows || []).map(
-        (host: any): HostSearchResult => ({
-          id: host.id,
-          title: host.title,
-          slug: host.slug,
-          type: 'hosts-series',
-          description: host.metadata?.description || host.content || '',
-          image:
-            host.metadata?.external_image_url ||
-            host.metadata?.image?.imgix_url ||
-            '/image-placeholder.png',
-          date: host.created_at || '',
-          genres: normalizeFilterItems(host.metadata?.genres || []),
-          locations: normalizeFilterItems(host.metadata?.locations || []),
-          metadata: host.metadata || {},
-        })
-      ),
-      ...(takeoversResponse.shows || []).map(
-        (takeover: any): TakeoverSearchResult => ({
-          id: takeover.id,
-          title: takeover.title,
-          slug: takeover.slug,
-          type: 'takeovers',
-          description: takeover.metadata?.description || takeover.content || '',
-          image:
-            takeover.metadata?.external_image_url ||
-            takeover.metadata?.image?.imgix_url ||
-            '/image-placeholder.png',
-          date: takeover.created_at || '',
-          hosts: normalizeFilterItems(takeover.metadata?.regular_hosts || []),
-          metadata: takeover.metadata || {},
-        })
-      ),
+      ...showsResponse.shows.map((show): EpisodeSearchResult => ({
+        id: show.id,
+        title: show.title,
+        slug: show.slug,
+        type: 'episodes',
+        description: show.metadata?.description || '',
+        excerpt: show.metadata?.subtitle || '',
+        image:
+          show.metadata?.external_image_url ||
+          show.metadata?.image?.imgix_url ||
+          '/image-placeholder.png',
+        date: show.metadata?.broadcast_date || '',
+        genres: normalizeFilterItems(show.metadata?.genres || []),
+        locations: normalizeFilterItems(show.metadata?.locations || []),
+        hosts: normalizeFilterItems(show.metadata?.regular_hosts || []),
+        takeovers: normalizeFilterItems(show.metadata?.takeovers || []),
+        duration: show.metadata?.duration ?? undefined,
+        broadcastTime: show.metadata?.broadcast_time ?? undefined,
+        featured: show.metadata?.featured_on_homepage,
+        metadata: show.metadata,
+      })),
+      ...(hostsResponse.shows || []).map((host: any): HostSearchResult => ({
+        id: host.id,
+        title: host.title,
+        slug: host.slug,
+        type: 'hosts-series',
+        description: host.metadata?.description || host.content || '',
+        image:
+          host.metadata?.external_image_url ||
+          host.metadata?.image?.imgix_url ||
+          '/image-placeholder.png',
+        date: host.created_at || '',
+        genres: normalizeFilterItems(host.metadata?.genres || []),
+        locations: normalizeFilterItems(host.metadata?.locations || []),
+        metadata: host.metadata || {},
+      })),
+      ...(takeoversResponse.shows || []).map((takeover: any): TakeoverSearchResult => ({
+        id: takeover.id,
+        title: takeover.title,
+        slug: takeover.slug,
+        type: 'takeovers',
+        description: takeover.metadata?.description || takeover.content || '',
+        image:
+          takeover.metadata?.external_image_url ||
+          takeover.metadata?.image?.imgix_url ||
+          '/image-placeholder.png',
+        date: takeover.created_at || '',
+        hosts: normalizeFilterItems(takeover.metadata?.regular_hosts || []),
+        metadata: takeover.metadata || {},
+      })),
     ].sort((a, b) => {
       const dateA = new Date(a.date || '');
       const dateB = new Date(b.date || '');
@@ -194,15 +188,15 @@ export async function searchContent(
     const hosts = hostsResponse.objects || [];
     const takeovers = takeoversResponse.objects || [];
 
-    const normalizeFilterItems = (items: any[] = []): FilterItem[] => {
+    const normalizeFilterItems = (items: any[] = [], type = 'genres'): FilterItem[] => {
       return items.filter(Boolean).map((item: { title?: string; slug?: string; id?: string }) => ({
         title: item.title || '',
         slug: item.slug || item.id || '',
-        type: 'genres',
+        type,
       }));
     };
 
-    const results = [
+    const results: SearchResult[] = [
       ...episodes.map((item: any) => ({
         id: item.id || item.slug,
         title: item.title || item.name || '',
@@ -212,6 +206,9 @@ export async function searchContent(
         image: getImage(item.metadata || item),
         date: item.metadata?.broadcast_date || item.created_at || '',
         genres: getGenres(item.metadata || {}),
+        locations: normalizeFilterItems(item.metadata?.locations || [], 'locations'),
+        hosts: normalizeFilterItems(item.metadata?.regular_hosts || [], 'hosts-series'),
+        takeovers: normalizeFilterItems(item.metadata?.takeovers || [], 'takeovers'),
       })),
       ...posts
         .map((item: any) => ({
@@ -226,33 +223,29 @@ export async function searchContent(
           categories: getGenres(item.metadata || {}),
         }))
         .filter((item: any) => item.title),
-      ...hosts.map(
-        (item: any): HostSearchResult => ({
-          id: item.id,
-          title: item.title,
-          slug: item.slug,
-          type: 'hosts-series' as const,
-          description: item.metadata?.description || item.content || '',
-          image: getImage(item.metadata || item),
-          date: item.created_at || '',
-          genres: normalizeFilterItems(item.metadata?.genres || []),
-          locations: normalizeFilterItems(item.metadata?.locations || []),
-          metadata: item.metadata || {},
-        })
-      ),
-      ...takeovers.map(
-        (item: any): TakeoverSearchResult => ({
-          id: item.id,
-          title: item.title,
-          slug: item.slug,
-          type: 'takeovers' as const,
-          description: item.metadata?.description || item.content || '',
-          image: getImage(item.metadata || item),
-          date: item.created_at || '',
-          hosts: normalizeFilterItems(item.metadata?.regular_hosts || []),
-          metadata: item.metadata || {},
-        })
-      ),
+      ...hosts.map((item: any): HostSearchResult => ({
+        id: item.id,
+        title: item.title,
+        slug: item.slug,
+        type: 'hosts-series' as const,
+        description: item.metadata?.description || item.content || '',
+        image: getImage(item.metadata || item),
+        date: item.created_at || '',
+        genres: normalizeFilterItems(item.metadata?.genres || []),
+        locations: normalizeFilterItems(item.metadata?.locations || [], 'locations'),
+        metadata: item.metadata || {},
+      })),
+      ...takeovers.map((item: any): TakeoverSearchResult => ({
+        id: item.id,
+        title: item.title,
+        slug: item.slug,
+        type: 'takeovers' as const,
+        description: item.metadata?.description || item.content || '',
+        image: getImage(item.metadata || item),
+        date: item.created_at || '',
+        hosts: normalizeFilterItems(item.metadata?.regular_hosts || [], 'hosts-series'),
+        metadata: item.metadata || {},
+      })),
     ];
 
     return results;

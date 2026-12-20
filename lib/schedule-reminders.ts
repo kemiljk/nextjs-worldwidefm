@@ -67,16 +67,16 @@ export function parseScheduleReminders(value: unknown): ScheduleReminderPreferen
           : null;
       return Boolean(
         typeof candidate.name === 'string' &&
-          candidate.name.trim().length > 0 &&
-          candidate.name.length <= 200 &&
-          candidate.showDay &&
-          WEEKDAYS.has(candidate.showDay) &&
-          timeMatch &&
-          Number(timeMatch[1]) < 24 &&
-          Number(timeMatch[2]) < 60 &&
-          typeof candidate.leadMinutes === 'number' &&
-          candidate.leadMinutes >= 0 &&
-          candidate.leadMinutes <= 120
+        candidate.name.trim().length > 0 &&
+        candidate.name.length <= 200 &&
+        candidate.showDay &&
+        WEEKDAYS.has(candidate.showDay) &&
+        timeMatch &&
+        Number(timeMatch[1]) < 24 &&
+        Number(timeMatch[2]) < 60 &&
+        typeof candidate.leadMinutes === 'number' &&
+        candidate.leadMinutes >= 0 &&
+        candidate.leadMinutes <= 120
       );
     }
   );

@@ -331,7 +331,7 @@ async function verifyLargeTransfer(provider: 'Mixcloud' | 'RadioCult') {
   const host = await fixture(async (req, res) => {
     if (req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': size });
-      for (let sent = 0; sent < size; ) {
+      for (let sent = 0; sent < size;) {
         const part = chunk.subarray(0, Math.min(chunk.length, size - sent));
         expected.update(part);
         if (!res.write(part)) await once(res, 'drain');

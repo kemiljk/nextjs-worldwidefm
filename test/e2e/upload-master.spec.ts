@@ -1,3 +1,4 @@
+import { openUploadMaster } from './upload-page';
 import { expect, test, type Page } from '@playwright/test';
 
 async function mockEpisodeSelection(page: Page) {
@@ -21,12 +22,6 @@ async function mockEpisodeSelection(page: Page) {
       }),
     });
   });
-}
-
-async function openHydratedUploadMaster(page: Page) {
-  const hydrated = page.waitForResponse('**/api/live/current**');
-  await page.goto('/upload-master');
-  await hydrated;
 }
 
 test.describe('upload master reliability', () => {
@@ -78,7 +73,7 @@ test.describe('upload master reliability', () => {
       });
     });
 
-    await openHydratedUploadMaster(page);
+    await openUploadMaster(page);
     await page.locator('#broadcast-date').fill('2099-01-01');
     await page.getByPlaceholder('Search shows on this date').fill('Test Episode');
     await page.getByText('Test Episode').click();
@@ -136,7 +131,7 @@ test.describe('upload master reliability', () => {
       });
     });
 
-    await openHydratedUploadMaster(page);
+    await openUploadMaster(page);
     await page.locator('#broadcast-date').fill('2099-01-01');
     await page.getByPlaceholder('Search shows on this date').fill('Test Episode');
     await page.getByText('Test Episode').click();
@@ -187,7 +182,7 @@ test.describe('upload master reliability', () => {
       });
     });
 
-    await openHydratedUploadMaster(page);
+    await openUploadMaster(page);
     await page.locator('#broadcast-date').fill('2099-01-01');
     await page.getByPlaceholder('Search shows on this date').fill('Test Episode');
     await page.getByText('Test Episode').click();
@@ -211,7 +206,9 @@ test.describe('upload master reliability', () => {
       mimeType: 'audio/mpeg',
       buffer: Buffer.from([0xff, 0xfb, 0xe0, 0x40]),
     });
-    await expect(page.getByRole('status')).toBeEmpty();
+    // The retained file notice persists independently of the new upload's progress.
+    await expect(page.locator('[role="status"][aria-live="polite"]')).toBeEmpty();
+    await expect(page.getByRole('link', { name: 'Open retained audio' })).toBeVisible();
     await expect(page.getByText('Ready to upload')).toBeVisible();
   });
   test('shows readable failures when both routes return server HTML', async ({ page }) => {
@@ -225,7 +222,7 @@ test.describe('upload master reliability', () => {
         })
       );
     }
-    await openHydratedUploadMaster(page);
+    await openUploadMaster(page);
     await page.locator('#broadcast-date').fill('2099-01-01');
     await page.getByPlaceholder('Search shows on this date').fill('Test Episode');
     await page.getByText('Test Episode').click();
@@ -255,7 +252,7 @@ test.describe('upload master reliability', () => {
     await page.route('**/api/upload-media', async () => {
       await new Promise(() => {});
     });
-    await openHydratedUploadMaster(page);
+    await openUploadMaster(page);
     await page.locator('#broadcast-date').fill('2099-01-01');
     await page.getByPlaceholder('Search shows on this date').fill('Test Episode');
     await page.getByText('Test Episode').click();

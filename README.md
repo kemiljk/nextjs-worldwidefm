@@ -158,7 +158,7 @@ export function MyComponent({ className, ...props }) {
 bun dev              # Start development server with Turbopack
 bun build            # Build for production
 bun start            # Start production server
-bun lint             # Run ESLint
+bun lint             # Run Oxlint and check Prettier formatting
 bun type-check       # Run TypeScript type checking
 
 # Data Management

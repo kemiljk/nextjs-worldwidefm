@@ -42,7 +42,10 @@ export default function HomepageAnnouncement({ announcement }: { announcement: A
         if (!open) dismiss();
       }}
     >
-      <DialogContent className='max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto gap-5 p-6 [&>button]:bg-background [&>button]:p-3 [&>button]:top-1 [&>button]:right-1'>
+      <DialogContent
+        data-testid='homepage-announcement'
+        className='max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto gap-5 p-6 [&>button]:bg-background [&>button]:p-3 [&>button]:top-1 [&>button]:right-1'
+      >
         <DialogTitle className='font-display text-3xl uppercase pr-6 break-words'>
           {title}
         </DialogTitle>

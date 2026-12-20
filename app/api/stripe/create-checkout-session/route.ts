@@ -67,9 +67,11 @@ export async function POST(request: NextRequest) {
     }
 
     console.log('Creating checkout session for:', email);
+    // Our pinned Acacia API still uses payment_method_types for card-only checkout.
+    const cardOnly = { payment_method_types: ['card'] };
     const session = await stripe.checkout.sessions.create({
       customer: customer.id,
-      payment_method_types: ['card'],
+      ...cardOnly,
       line_items: [
         {
           price: process.env.STRIPE_PRICE_ID,

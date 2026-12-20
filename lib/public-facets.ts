@@ -3,12 +3,7 @@ import { getPublicObjects } from './cosmic-public';
 import { deduplicateFilters, type FilterItem } from './filter-types';
 
 type FacetType =
-  | 'genres'
-  | 'regular-hosts'
-  | 'locations'
-  | 'takeovers'
-  | 'featured-shows'
-  | 'series';
+  'genres' | 'regular-hosts' | 'locations' | 'takeovers' | 'featured-shows' | 'series';
 
 export interface PublicFacet extends FilterItem {
   type: string;

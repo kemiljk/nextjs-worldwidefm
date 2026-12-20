@@ -230,6 +230,7 @@ export const ShowCard: React.FC<ShowCardProps> = ({
         {isMounted && shouldShowPlayButton && (
           <div className='absolute bottom-2 right-2 card-play-control z-20'>
             <button
+              data-testid='show-card-play'
               className={`${playButtonBgClass} rounded-full w-10 h-10 flex items-center justify-center transition-colors cursor-pointer`}
               style={{ minWidth: 40, minHeight: 40 }}
               onClick={handlePlayPause}

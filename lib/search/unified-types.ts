@@ -1,10 +1,5 @@
 export type SearchResultType =
-  | 'posts'
-  | 'episodes'
-  | 'events'
-  | 'videos'
-  | 'takeovers'
-  | 'hosts-series';
+  'posts' | 'episodes' | 'events' | 'videos' | 'takeovers' | 'hosts-series';
 
 export interface FilterItem {
   title: string;

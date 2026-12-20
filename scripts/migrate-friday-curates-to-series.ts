@@ -32,7 +32,7 @@ async function collect(type: string): Promise<Item[]> {
       throw error;
     }
     items.push(...(result.objects as Item[]));
-    if (items.length >= result.total || result.objects.length === 0) return items;
+    if (items.length >= (result.total ?? Infinity) || result.objects.length === 0) return items;
   }
 }
 

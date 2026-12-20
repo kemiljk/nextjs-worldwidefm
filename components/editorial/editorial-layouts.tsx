@@ -79,9 +79,7 @@ export function StandardLayout({ post, formattedDate }: EditorialLayoutProps) {
                 images={imageGallery}
                 layout={
                   metadata?.gallery_layout?.value?.toLowerCase() as
-                    | 'thumbnail'
-                    | 'grid'
-                    | 'carousel'
+                    'thumbnail' | 'grid' | 'carousel'
                 }
               />
             </div>

@@ -12,7 +12,7 @@ interface ProvidersProps {
 
 export function Providers({ children }: ProvidersProps) {
   return (
-    <PlausibleProvider domain='worldwidefm.net'>
+    <PlausibleProvider src='https://plausible.io/js/pa-mMJfUPavtzYP6cwrQkOY1.js'>
       <ThemeProvider
         attribute='class'
         defaultTheme='system'

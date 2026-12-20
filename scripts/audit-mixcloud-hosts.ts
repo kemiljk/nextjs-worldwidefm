@@ -55,7 +55,7 @@ async function main() {
         counts.set(host.id, entry);
       }
     }
-    if (skip + 100 >= response.total) break;
+    if (response.objects.length < 100 || (response.total != null && skip + 100 >= response.total)) break;
   }
 
   const rows = [...counts.values()]

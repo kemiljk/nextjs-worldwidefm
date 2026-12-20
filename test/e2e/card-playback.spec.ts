@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './returning-visitor';
 
 test('compact homepage cards keep navigation and archive playback working', async ({ page }) => {
   await page.addInitScript(() => {
@@ -11,7 +11,8 @@ test('compact homepage cards keep navigation and archive playback working', asyn
     route.fulfill({ contentType: 'text/html', body: '<html><body>Player fixture</body></html>' })
   );
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  const play = page.locator('main .aspect-square > .card-play-control > button').first();
+  // Featured cards stream in separately and can move in the document order.
+  const play = page.getByTestId('show-card-play').first();
   await play.scrollIntoViewIfNeeded();
   await expect(play).toHaveAccessibleName(/^Play .+/);
   await expect(play.locator('xpath=ancestor::a')).toHaveCount(0);
@@ -55,7 +56,7 @@ test('interactive episode browsing uses the server without browser Cosmic reads'
 });
 
 test('search communicates the active type and returns focus to its opener', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/');
   const trigger = page.getByRole('button', { name: 'Open search' });
   await trigger.focus();
   await trigger.press('Enter');

@@ -1,12 +1,16 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { createRequire } from 'node:module';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// Use jsdom's installed Undici because Bun's built-in shim lacks decompression.
+const jsdomRequire = createRequire(require.resolve('jsdom'));
+mock.module('undici', () => jsdomRequire('undici/index.js'));
+
 mock.module('server-only', () => ({}));
 
-const { groupMembershipBlocks, parseMembershipBlocks, safeBlockHref } = await import(
-  '@/lib/membership-blocks'
-);
+const { groupMembershipBlocks, parseMembershipBlocks, safeBlockHref } =
+  await import('@/lib/membership-blocks');
 const { MembershipBlocks } = await import('@/components/membership-blocks');
 
 const render = (blocks: unknown) =>

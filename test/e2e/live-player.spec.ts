@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './returning-visitor';
 
 const installSocketStub = () => {
   (window as any).__socketHandlers = {};

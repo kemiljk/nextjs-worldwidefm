@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './returning-visitor';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -16,22 +16,26 @@ test.beforeEach(async ({ page }) => {
 test('programme boundary refreshes metadata without restarting a paused stream', async ({
   page,
 }) => {
-  let reads = 0;
+  // Development React can replay the initial fetch. Model a real boundary by
+  // time, so a repeated request for the current programme gets the same answer.
+  let boundary: number | undefined;
   await page.route('**/api/live/current', route => {
-    reads++;
+    const now = Date.now();
+    boundary ??= now + 3000;
+    const first = now < boundary;
     return route.fulfill({
       json: {
         success: true,
         scheduleShow: {
-          name: reads === 1 ? 'First Programme' : 'Second Programme',
+          name: first ? 'First Programme' : 'Second Programme',
           url: '/schedule',
           slug: null,
-          endsAt: new Date(Date.now() + (reads === 1 ? 3000 : 60000)).toISOString(),
+          endsAt: new Date(first ? boundary : now + 60000).toISOString(),
         },
       },
     });
   });
-  await page.goto('/');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   const label = page.getByTestId('live-player-label');
   await expect(label).toHaveText(/first programme/i);
   const toggle = page.getByTestId('live-player-toggle');

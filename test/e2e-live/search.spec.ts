@@ -1,3 +1,4 @@
+import { visitHomepage } from './homepage';
 import { expect, test, type Page } from '@playwright/test';
 
 // Archive episodes outlive any single listing, so these assert properties of the results
@@ -6,7 +7,7 @@ const fold = (text: string) =>
   text.normalize('NFD').replace(/\p{M}/gu, '').replace(/ø/gi, 'o').toLowerCase();
 
 async function searchEpisodes(page: Page, query: string) {
-  await page.goto('/');
+  await visitHomepage(page);
   await page.getByRole('button', { name: 'Open search' }).filter({ visible: true }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Latest Shows' }).click();

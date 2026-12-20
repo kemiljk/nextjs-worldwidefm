@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './returning-visitor';
 
 const facets = { genres: [{ id: 'jazz', slug: 'jazz', title: 'Jazz' }], hosts: [], locations: [] };
 const result = (title: string) => ({
@@ -20,16 +20,18 @@ async function openSearch(page: import('@playwright/test').Page) {
 test('filters retry independently and reopening reuses the fresh facet response', async ({
   page,
 }) => {
+  // Strict Mode can abort and replay the initial request. Stay offline until retry.
+  let filtersAvailable = false;
   let facetReads = 0;
   const cosmic: string[] = [];
   page.on('request', request => {
     if (new URL(request.url()).hostname === 'api.cosmicjs.com') cosmic.push(request.url());
   });
   await page.route('**/api/search/filters', route => {
-    facetReads++;
+    if (filtersAvailable) facetReads++;
     return route.fulfill({
-      status: facetReads === 1 ? 502 : 200,
-      json: facetReads === 1 ? { error: 'Unavailable' } : facets,
+      status: !filtersAvailable ? 502 : 200,
+      json: !filtersAvailable ? { error: 'Unavailable' } : facets,
     });
   });
   await page.route('**/api/search?*', route =>
@@ -38,12 +40,15 @@ test('filters retry independently and reopening reuses the fresh facet response'
   await openSearch(page);
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Gilles Test Programme').filter({ visible: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Retry filters' }).click();
+  const retry = dialog.getByRole('button', { name: 'Retry filters' });
+  await expect(retry).toBeVisible();
+  filtersAvailable = true;
+  await retry.click();
   await expect(dialog.getByText('Genre', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Open search' }).filter({ visible: true }).first().click();
   await expect(dialog.getByText('Genre', { exact: true })).toBeVisible();
-  expect(facetReads).toBe(2);
+  expect(facetReads).toBe(1);
   expect(cosmic).toEqual([]);
 });
 
@@ -69,19 +74,23 @@ test('a later query wins over an older slow response', async ({ page }) => {
 });
 
 test('an initial search failure can be retried without changing the query', async ({ page }) => {
+  let available = false;
   let reads = 0;
   await page.route('**/api/search/filters', route => route.fulfill({ json: facets }));
   await page.route('**/api/search?*', route => {
-    reads++;
+    if (available) reads++;
     return route.fulfill({
-      status: reads === 1 ? 502 : 200,
-      json: reads === 1 ? { error: 'Unavailable' } : result('Recovered Programme'),
+      status: !available ? 502 : 200,
+      json: !available ? { error: 'Unavailable' } : result('Recovered Programme'),
     });
   });
   await openSearch(page);
-  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(retry).toBeVisible();
+  available = true;
+  await retry.click();
   await expect(page.getByText('Recovered Programme').filter({ visible: true })).toBeVisible();
-  expect(reads).toBe(2);
+  expect(reads).toBe(1);
 });
 
 test('mobile search retains reachable filters and close controls', async ({ page }) => {

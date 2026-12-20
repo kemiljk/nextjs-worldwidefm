@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript"],
+  "jsPlugins": ["./scripts/oxlint-wwfm.mjs"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "no-unused-vars": [
+      "warn",
+      {
+        "varsIgnorePattern": "^_",
+        "argsIgnorePattern": "^_",
+        "fix": { "imports": "fix", "variables": "off" }
+      }
+    ],
+    "typescript/no-explicit-any": "warn",
+    "prefer-const": "error",
+    "no-var": "error",
+    "wwfm/no-unused-imports": "error",
+    "wwfm/no-reexports": "error"
+  }
+}

@@ -44,11 +44,11 @@ describe('parseBroadcastDateTime', () => {
 });
 
 describe('formatLondonBroadcastTime', () => {
-  it('includes time and timezone label', () => {
-    const d = parseLondonDateTime('2025-07-15', '13:00')!;
-    const s = formatLondonBroadcastTime(d);
-    expect(s).toMatch(/^13:00 /);
-    expect(s).toMatch(/\[(BST|GMT)\]$/);
+  it('uses stable UK labels across clock changes and midnight', () => {
+    expect(formatLondonBroadcastTime(new Date('2026-03-29T00:59Z'))).toBe('00:59 [GMT]');
+    expect(formatLondonBroadcastTime(new Date('2026-03-29T01:00Z'))).toBe('02:00 [BST]');
+    expect(formatLondonBroadcastTime(new Date('2026-07-15T23:30Z'))).toBe('00:30 [BST]');
+    expect(formatLondonBroadcastTime(new Date('2026-12-08T12:00Z'))).toBe('12:00 [GMT]');
   });
 });
 
