@@ -88,7 +88,7 @@ export async function getEpisodes(
     const fetchLimit = Math.min(baseLimit * 5, 200);
     const { objects: episodes } = await getPublicObjects(query, {
       props: projection === 'api' ? API_PROPS : CARD_PROPS,
-      episodeLinks: EPISODE_LINKS,
+      relationshipTags: EPISODE_LINKS,
       limit: fetchLimit,
       depth: 1,
     });
@@ -182,7 +182,7 @@ export async function getEpisodes(
 
   const { objects: episodes, total: totalCount } = await getPublicObjects(query, {
     props: projection === 'api' ? API_PROPS : CARD_PROPS,
-    episodeLinks: EPISODE_LINKS,
+    relationshipTags: EPISODE_LINKS,
     limit: baseLimit,
     skip: offset,
     sort,
@@ -424,7 +424,7 @@ export async function getEpisodeBySlug(
     (
       await getPublicObject(
         { type: 'episode', slug: value },
-        { props: DETAIL_PROPS, depth: 1, episodeLinks: EPISODE_LINKS }
+        { props: DETAIL_PROPS, depth: 1, relationshipTags: EPISODE_LINKS }
       )
     ).object as EpisodeObject | null;
   const episode = await read(slug);
@@ -445,10 +445,11 @@ async function relatedCandidates(
     { type: 'episode', 'metadata.broadcast_date': { $lte: today }, ...filter },
     {
       props: RELATED_EPISODE_PROPS,
+      relatedCards: true,
       limit: limit + 1,
       sort: '-metadata.broadcast_date',
       depth: 1,
-      episodeLinks: ['hosts', 'genres', 'takeovers'],
+      relationshipTags: ['hosts', 'genres', 'takeovers'],
     }
   );
   return objects.filter((episode: EpisodeObject) => episode.id !== episodeId).slice(0, limit);

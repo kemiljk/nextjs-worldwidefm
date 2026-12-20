@@ -48,12 +48,12 @@ export function contentTags(type: string, slug?: string): string[] {
   ];
 }
 
-export type EpisodeLinkTag = 'hosts' | 'genres' | 'locations' | 'takeovers' | 'categories';
+export type ContentLinkTag = 'hosts' | 'genres' | 'locations' | 'takeovers' | 'categories';
 
 // A slug selects one episode. Its ID still matches after a rename, and its
 // requested slug still matches after an empty result becomes a publication.
 export function episodeReadTags(
-  links: readonly EpisodeLinkTag[],
+  links: readonly ContentLinkTag[],
   slug?: string,
   objectId?: string
 ) {
@@ -91,10 +91,8 @@ export function contentLifetime(type: string, archived = false) {
 
 // Keep new episodes and missing audio on the short fallback while uploads
 // settle. Determine age on a fill without putting the clock into the key.
-export function isArchivedEpisode(
-  metadata: { broadcast_date?: unknown; player?: unknown } | undefined,
-  now: number
-) {
+type EpisodeAgeFields = { broadcast_date?: unknown; player?: unknown };
+export function isArchivedEpisode(metadata: EpisodeAgeFields | undefined, now: number) {
   const date = metadata?.broadcast_date;
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const start = Date.parse(date);
@@ -103,5 +101,20 @@ export function isArchivedEpisode(
     !!metadata.player.trim() &&
     start <= now - 7 * 86400000 &&
     new Date(start).toISOString().slice(0, 10) === date
+  );
+}
+
+// A daily list must have its own rolling date key. Related cards carry no
+// playback state. Other lists need every row to be old and playable.
+export function isDailyEpisodeList(
+  dateFilter: { $lte?: unknown } | undefined,
+  rows: { metadata?: EpisodeAgeFields }[],
+  relatedCards: boolean,
+  now: number
+) {
+  return (
+    typeof dateFilter?.$lte === 'string' &&
+    rows.length > 0 &&
+    (relatedCards || rows.every(row => isArchivedEpisode(row.metadata, now)))
   );
 }

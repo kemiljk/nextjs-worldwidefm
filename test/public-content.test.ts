@@ -5,14 +5,18 @@ import {
   CONTENT_TAGS,
   episodeReadTags,
   isArchivedEpisode,
+  isDailyEpisodeList,
   changedContentTags,
   contentLifetime,
   contentTags,
 } from '@/lib/content-cache-policy';
 
+const lifetimes: number[] = [];
 mock.module('server-only', () => ({}));
 mock.module('next/cache', () => ({
-  cacheLife() {},
+  cacheLife(policy: { revalidate: number }) {
+    lifetimes.push(policy.revalidate);
+  },
   cacheTag() {},
   revalidateTag() {},
   revalidatePath() {},
@@ -235,6 +239,50 @@ it('only playable details at least a week old qualify for the daily fallback', (
 
 it('cache dependencies stay out of the upstream request', async () => {
   respond({ objects: [] });
-  await getPublicObjects({ type: 'episode' }, { depth: 1, episodeLinks: ['hosts', 'genres'] });
-  expect(requests[0].searchParams.has('episodeLinks')).toBe(false);
+  await getPublicObjects(
+    { type: 'episode' },
+    { depth: 1, relatedCards: true, relationshipTags: ['hosts', 'genres'] }
+  );
+  expect(requests[0].searchParams.has('relatedCards')).toBe(false);
+  expect(requests[0].searchParams.has('relationshipTags')).toBe(false);
+});
+
+it('requires a dated nonempty list and keeps recent or unfinished audio on the short timer', () => {
+  const now = Date.UTC(2026, 11, 20);
+  const dated = { $lte: '2026-12-20' };
+  const rows = [{ metadata: { broadcast_date: '2026-10-01', player: '/recording/' } }];
+  expect(isDailyEpisodeList(dated, [], true, now)).toBe(false);
+  expect(isDailyEpisodeList(undefined, rows, true, now)).toBe(false);
+  expect(isDailyEpisodeList(dated, [{}], true, now)).toBe(true);
+  fc.assert(
+    fc.property(
+      fc.array(fc.record({ age: fc.integer({ min: 0, max: 100 }), audio: fc.boolean() })),
+      entries => {
+        const items = entries.map(({ age, audio }) => ({
+          metadata: {
+            broadcast_date: new Date(now - age * 86400000).toISOString().slice(0, 10),
+            player: audio ? '/archive/' : '  ',
+          },
+        }));
+        expect(isDailyEpisodeList(dated, items, false, now)).toBe(
+          entries.length > 0 && entries.every(({ age, audio }) => age >= 7 && audio)
+        );
+      }
+    )
+  );
+});
+
+it('applies daily and hourly policies at the actual shared and local cache boundaries', async () => {
+  const query = { type: 'episode', 'metadata.broadcast_date': { $lte: '2026-12-20' } };
+  for (const [metadata, relatedCards, daily] of [
+    [{ broadcast_date: '2020-02-01', player: 'recording' }, false, true],
+    [{ broadcast_date: '2020-02-01', player: '' }, false, false],
+    [{ broadcast_date: '2020-02-01' }, true, true],
+    [undefined, true, false],
+  ] as const) {
+    lifetimes.length = 0;
+    respond({ objects: metadata ? [{ type: 'episode', metadata }] : [] });
+    await getPublicObjects(query, { depth: 1, relationshipTags: ['hosts'], relatedCards });
+    expect(lifetimes).toEqual(daily ? [86400, 300] : [3600, 60]);
+  }
 });

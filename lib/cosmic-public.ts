@@ -6,14 +6,17 @@ import {
   contentLifetime,
   contentTags,
   episodeReadTags,
-  type EpisodeLinkTag,
+  type ContentLinkTag,
   isArchivedEpisode,
+  isDailyEpisodeList,
   isAccountType,
 } from './content-cache-policy';
 
 export interface PublicReadOptions {
-  /** Complete dependencies for an explicit, shallow episode projection only. */
-  episodeLinks?: readonly EpisodeLinkTag[];
+  /** Complete dependencies for an explicit, shallow projection only. */
+  relationshipTags?: readonly ContentLinkTag[];
+  /** Ranked related cards omit audio and roll over with their UTC date key. */
+  relatedCards?: boolean;
   props?: string;
   depth?: number;
   limit?: number;
@@ -56,7 +59,7 @@ async function fetchObjects(bucket: string, queryJson: string, optionsJson: stri
   const readKey = getCosmicReadKey();
   if (!bucket || !readKey) throw new Error('Cosmic public read configuration is missing');
   const query = JSON.parse(queryJson);
-  const { episodeLinks: _links, ...options } = JSON.parse(optionsJson);
+  const { relationshipTags: _links, relatedCards: _related, ...options } = JSON.parse(optionsJson);
 
   const url = new URL(`https://api.cosmicjs.com/v3/buckets/${encodeURIComponent(bucket)}/objects`);
   url.searchParams.set('read_key', readKey);
@@ -150,18 +153,24 @@ function tagRead(queryJson: string, optionsJson: string, result: PublishedResult
   const query = JSON.parse(queryJson);
   const type = query.type || 'object';
   const slug = typeof query.slug === 'string' ? query.slug : undefined;
-  const { depth, episodeLinks } = JSON.parse(optionsJson) as PublicReadOptions;
+  const { depth, relationshipTags, relatedCards } = JSON.parse(optionsJson) as PublicReadOptions;
   const item = result.objects[0];
   const hasId = typeof item?.id === 'string' && item.id.length > 0 && item.id.length <= 100;
-  if (type === 'episode' && (depth === 0 || (depth === 1 && episodeLinks))) {
+  if (type === 'episode' && (depth === 0 || (depth === 1 && relationshipTags))) {
     // Without an ID a rename cannot be tracked. Keep such responses on the
     // list tags so that every episode change evicts them.
     const detail = slug && (!item || hasId) ? slug : undefined;
-    cacheTag(...episodeReadTags(episodeLinks ?? [], detail, item?.id));
-    return contentLifetime(type, !!detail && isArchivedEpisode(item?.metadata, Date.now()));
+    cacheTag(...episodeReadTags(relationshipTags ?? [], detail, item?.id));
+    const now = Date.now();
+    const daily = detail
+      ? isArchivedEpisode(item?.metadata, now)
+      : !slug &&
+        isDailyEpisodeList(query['metadata.broadcast_date'], result.objects, !!relatedCards, now);
+    return contentLifetime(type, daily);
   }
   cacheTag(...contentTags(type, slug));
-  if ((depth ?? 1) > 0) cacheTag('content-relationships');
+  if (depth === 1 && relationshipTags) cacheTag(...relationshipTags);
+  else if ((depth ?? 1) > 0) cacheTag('content-relationships');
   return contentLifetime(type);
 }
 

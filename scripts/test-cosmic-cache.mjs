@@ -152,6 +152,14 @@ try {
   );
 
   const upcomingReads = () => readFileSync(counter, 'utf8').split('U').length - 1;
+  const hostReads = () => readFileSync(counter, 'utf8').split('H').length - 1;
+  const hostSearch = async term => {
+    const res = await fetch('http://127.0.0.1:' + port + '/api/search?type=hosts-series&q=' + term);
+    assert.equal(res.status, 200);
+    return (await res.json()).results;
+  };
+  const hostProfile = async slug =>
+    (await fetch('http://127.0.0.1:' + port + '/hosts/' + slug)).text();
   const hosts = async () => {
     for (let i = 0; i < 10; i++) {
       const res = await fetch('http://127.0.0.1:' + port + '/hosts/presenter-' + i);
@@ -162,6 +170,14 @@ try {
     }
   };
   await hosts();
+  for (const term of ['Fi', 'Fix', 'Fixt', 'Fixture', 'presenter', 'unmatched']) {
+    const results = await hostSearch(term);
+    assert.equal(results.length, term === 'unmatched' ? 0 : 5);
+  }
+  for (const slug of ['missing-one', 'missing-two', 'new-presenter']) {
+    assert.doesNotMatch(await hostProfile(slug), /Fixture presenter/);
+  }
+  const initialDirectory = hostReads();
   const cold = upcomingReads();
   await hosts();
   assert.equal(upcomingReads(), cold, 'no warm host schedule reads');
@@ -170,6 +186,52 @@ try {
   console.log('Upcoming reads over ten hosts', { cold, afterEdit: upcomingReads() - cold });
   assert.equal(cold, 1);
   assert.equal(upcomingReads() - cold, 1);
+
+  await hostSearch('presenter');
+  console.log(
+    'Host reads for ten profiles, six searches and three missing slugs',
+    initialDirectory,
+    'additional after episode edit',
+    hostReads() - initialDirectory
+  );
+  assert.equal(initialDirectory, 2);
+  assert.equal(hostReads(), initialDirectory);
+  writeFileSync(counter + '.renamed', '');
+  await post('revalidate', {
+    object: { type: 'regular-hosts', slug: 'new-presenter', id: 'presenter-0' },
+  });
+  assert.match(await hostProfile('new-presenter'), /Renamed presenter/);
+  assert.doesNotMatch(await hostProfile('presenter-0'), /Fixture presenter/);
+  assert.equal((await hostSearch('Renamed'))[0].slug, 'new-presenter');
+  assert.equal(hostReads() - initialDirectory, 2);
+
+  await post('revalidate', { object: { type: 'locations' } });
+  await hostSearch('Renamed');
+  assert.equal(hostReads() - initialDirectory, 2, 'location edit leaves title search warm');
+  assert.match(await hostProfile('new-presenter'), /Renamed presenter/);
+  assert.equal(hostReads() - initialDirectory, 3, 'profile refreshes for a linked location');
+
+  const readJson = async path => {
+    const response = await fetch('http://127.0.0.1:' + port + '/api/' + path);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const sections = count();
+  for (const limit of [5, 10]) {
+    const page = await readJson('for-you?view=card&genres=jazz&limit=' + limit);
+    assert.equal(page.episodes[0].slug, 'test-radio');
+  }
+  assert.equal(count() - sections, 1, 'dashboard and recommendations share one page');
+  const archive = 'hosts/presenter-0/episodes?offset=20&limit=20';
+  const slim = await readJson(archive + '&view=card');
+  const full = await readJson(archive);
+  assert.equal(slim.shows[0].slug, 'test-radio');
+  assert.equal(slim.shows[0].url, full.shows[0].url);
+  assert.equal(slim.hasNext, full.hasNext);
+  assert.equal(slim.total, full.total);
+  assert.equal('tracklist' in full.shows[0], true);
+  assert.equal('tracklist' in slim.shows[0], false);
+  console.log('Dashboard reuse, host archive pagination, and original API shape passed');
 
   const details = () => readFileSync(counter, 'utf8').split('D').length - 1;
   const readPair = async () => {

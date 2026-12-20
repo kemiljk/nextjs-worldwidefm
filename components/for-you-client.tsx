@@ -33,7 +33,7 @@ export function ForYouClient({
         setLoading(true);
         setError(null);
 
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({ view: 'card' });
         if (favoriteGenreIds.length > 0) {
           params.set('genres', favoriteGenreIds.slice(0, 3).join(','));
         }

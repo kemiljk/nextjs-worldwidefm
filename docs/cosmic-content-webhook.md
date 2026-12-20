@@ -8,7 +8,8 @@ A published read goes through the Next.js instance cache, the shared regional ca
 | --- | ---: | ---: |
 | Navigation, social links, taxonomies, hosts, takeovers, homepage, editorial, videos, forms, contact information, and legal pages | 24 hours | 48 hours |
 | Episode detail with a nonblank player and a broadcast date at least seven UTC days ago | 24 hours | 48 hours |
-| Other episodes, including recent shows, missing audio, lists, and search | 1 hour | 2 hours |
+| Nonempty date-capped related cards, and date-capped lists where every show is at least seven days old and playable | 24 hours | 48 hours |
+| Other episodes, including recent shows, missing audio, empty lists, and search | 1 hour | 2 hours |
 | Schedule templates | 15 minutes | 1 hour |
 | Unknown types and mixed lookups by ID | 5 minutes | 1 hour |
 
@@ -21,11 +22,15 @@ The public transport sends `status=published` and `use_cache=true`. The fetch op
 ## What an edit invalidates
 
 - An episode change with both an ID and a slug expires lists, schedule data, homepage data, and the affected detail. The ID covers a cached page under a previous slug. The new slug covers a cached miss before publication. When either value is absent, all episode details expire.
-- Shallow episode reads declare the linked tags their fields and filters depend on. When adding a relationship, update `episodeLinks` in the same change. Omit it to use broad relationship invalidation for unknown or deep projections.
+- Shallow episode and host directory reads declare the linked tags their fields and filters depend on. When adding a relationship, update `relationshipTags` in the same change. Omit it to use broad relationship invalidation for unknown or deep projections.
 - A linked host or genre edit refreshes affected kinds of reads. A homepage or navigation edit leaves episode search and individual archive details warm. A manual `episodes` purge still covers both lists and details.
 - The RadioCult schedule is sorted when its shared entry is filled. The live endpoint selects the active show after the read and looks up fallback links against a tagged Cosmic list. There is no separate timer for a missing link. A tab already open still needs its next metadata refresh.
 
 ## Shared episode reads
+
+Host profiles and unfiltered host title searches each use a separate published directory sorted by creation date. This keeps biographies and images out of search. Both refresh on host edits, including creation, deletion, and renames. Location changes refresh profiles. Genre changes refresh both. An episode edit leaves both warm. A directory at the 1,000-row cap or shorter than its reported total falls back to a targeted Cosmic read. Filtered searches and missing cursor IDs also use Cosmic directly.
+
+The dashboard and paginated host cards opt into `view=card`. Existing JSON clients retain the full relationship fields by default. Five- and ten-show recommendations use the same ten candidates for an identical filter. Individual favourites, session data, and the combined response stay outside the shared content cache.
 
 Host pages share one ascending list of published future episodes. If it reaches 100 rows, falls short of the reported total, or contains unresolved host references, the server asks Cosmic for that host directly. Host archives still have separate pages. Episode cards request link fields and host artwork, detail pages also request Instagram handles, and the JSON APIs retain their full relationships.
 

@@ -32,7 +32,7 @@ export default function HostClient({
 
     try {
       const response = await fetch(
-        `/api/hosts/${hostId}/episodes?offset=${nextOffset}&limit=${PAGE_SIZE}`
+        `/api/hosts/${hostId}/episodes?view=card&offset=${nextOffset}&limit=${PAGE_SIZE}`
       );
       const data = await response.json();
 

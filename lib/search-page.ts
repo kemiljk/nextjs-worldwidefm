@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { getPublicObjects } from './cosmic-public';
-import { applySearchToQuery, SEARCH_INITIAL_SIZE, SEARCH_PAGE_SIZE } from './search-query';
+import { hostDirectory } from './host-directory';
+import {
+  applySearchToQuery,
+  buildSearchRegex,
+  SEARCH_INITIAL_SIZE,
+  SEARCH_PAGE_SIZE,
+} from './search-query';
 
 const filters = z
   .array(z.string().min(1).max(100))
@@ -50,7 +56,36 @@ export function buildSearchPageQuery(params: SearchPageParams, yesterday: string
   return query;
 }
 
+async function searchHosts(params: SearchPageParams) {
+  // Relationship filters stay on Cosmic so unexpanded field values retain
+  // the provider's matching semantics.
+  if (params.genre.length || params.location.length) return null;
+  const hosts = await hostDirectory(SEARCH_RESULT_PROPS, ['categories', 'genres']);
+  if (!hosts) return null;
+  const condition = buildSearchRegex(params.searchTerm);
+  const pattern = condition && new RegExp(condition.$regex, condition.$options);
+  const matches = pattern
+    ? hosts.filter((host: { title: string }) => pattern.test(host.title))
+    : hosts;
+  let start = params.offset;
+  if (params.after) {
+    const cursor = matches.findIndex((host: { id: string }) => host.id === params.after);
+    if (cursor < 0) return null;
+    start = cursor + 1;
+  }
+  const results = matches.slice(start, start + params.limit);
+  return {
+    results,
+    nextCursor: results.at(-1)?.id ?? null,
+    hasNext: start + results.length < matches.length,
+  };
+}
+
 export async function getSearchPage(params: SearchPageParams, yesterday: string) {
+  if (params.type === 'hosts-series') {
+    const page = await searchHosts(params);
+    if (page) return page;
+  }
   const sort =
     params.type === 'episodes'
       ? '-metadata.broadcast_date'
@@ -59,7 +94,7 @@ export async function getSearchPage(params: SearchPageParams, yesterday: string)
         : '-created_at';
   const response = await getPublicObjects(buildSearchPageQuery(params, yesterday), {
     props: SEARCH_RESULT_PROPS,
-    episodeLinks:
+    relationshipTags:
       params.type === 'episodes' ? ['genres', 'categories', 'hosts', 'locations'] : undefined,
     limit: params.limit,
     depth: 1,

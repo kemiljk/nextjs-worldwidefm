@@ -277,7 +277,7 @@ async function fetchEpisodesForWeek(dates: string[]): Promise<EpisodeObject[]> {
       },
       {
         props: SCHEDULE_PROPS,
-        episodeLinks: ['genres', 'hosts'],
+        relationshipTags: ['genres', 'hosts'],
         depth: 1,
         limit,
         skip,

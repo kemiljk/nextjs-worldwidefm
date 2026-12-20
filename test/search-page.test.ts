@@ -1,6 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test';
 let handler: (query: unknown, options: unknown) => Promise<unknown>;
 mock.module('@/lib/cosmic-public', () => ({
+  getPublicObject: async (query: unknown, options: unknown) => ({
+    object: ((await handler(query, options)) as { objects: unknown[] }).objects[0],
+  }),
   getPublicObjects: (query: unknown, options: unknown) => handler(query, options),
 }));
 const { buildSearchPageQuery, getSearchPage, searchPageSchema } = await import('@/lib/search-page');
@@ -107,5 +110,53 @@ describe('search pages', () => {
     await getSearchPage(searchPageSchema.parse({ type: 'posts', genre: ['jazz'] }), yesterday);
     expect(calls.query).toEqual({ type: 'posts', status: 'published' });
     expect(calls.sort).toBe('-metadata.date');
+  });
+});
+
+describe('published host directory', () => {
+  const hosts = ['Clémentine Live', 'Live with Clementine', 'Clémentine', 'Other'].map(
+    (title, i) => ({
+      title,
+      slug: 'host-' + i,
+      id: String(i + 1).padStart(24, '0'),
+    })
+  );
+  const params = (args: Record<string, unknown> = {}) =>
+    searchPageSchema.parse({ type: 'hosts-series', limit: 1, ...args });
+  it('preserves accent matching, ranking, and cursor continuation across changing page sizes', async () => {
+    const call = stubResponse({ objects: hosts, total: hosts.length });
+    const first = await getSearchPage(params({ searchTerm: 'live clementine' }), yesterday);
+    expect(call.query).toEqual({ type: 'regular-hosts' });
+    expect(first).toEqual({ results: [hosts[0]], nextCursor: hosts[0].id, hasNext: true });
+    const end = await getSearchPage(
+      params({ searchTerm: 'clementine LIVE', after: first.nextCursor, limit: 3 }),
+      yesterday
+    );
+    expect(end).toEqual({ results: [hosts[1]], nextCursor: hosts[1].id, hasNext: false });
+    expect((await getSearchPage(params({ offset: 2 }), yesterday)).results).toEqual([hosts[2]]);
+    expect((await getSearchPage(params({ searchTerm: 'absent' }), yesterday)).results).toEqual([]);
+  });
+  it('falls back to Cosmic for partial directories, unknown cursors and filters', async () => {
+    for (const [total, options] of [
+      [9, {}],
+      [4, { after: 'f'.repeat(24) }],
+      [4, { location: ['loc'] }],
+      [4, { genre: ['jazz'] }],
+    ] as const) {
+      const calls = stubResponse({ objects: hosts, total });
+      await getSearchPage(params({ ...options, searchTerm: 'live' }), yesterday);
+      expect(calls.limit).toBe(1);
+      expect(calls.query).toHaveProperty('title');
+    }
+  });
+  it('uses a direct lookup if a truncated directory cannot settle a slug', async () => {
+    const { getCachedHostBySlug } = await import('../lib/cached-data');
+    const calls: unknown[] = [];
+    handler = async query => {
+      calls.push(query);
+      return { objects: hosts, total: hosts.length + 1 };
+    };
+    expect((await getCachedHostBySlug('host-0')).id).toBe(hosts[0].id);
+    expect(calls).toEqual([{ type: 'regular-hosts' }, { type: 'regular-hosts', slug: 'host-0' }]);
   });
 });

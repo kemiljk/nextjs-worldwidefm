@@ -26,7 +26,11 @@ globalThis.fetch = async function (input, init) {
     throw new Error('Expected a cached public read');
   const title = 'Test Radio ' + ++revision;
   const detail = type === 'episode' && typeof slug === 'string';
-  appendFileSync(process.env.COSMIC_TEST_COUNTER, detail ? 'D' : upcoming ? 'U' : '1');
+  const directory = type === 'regular-hosts' && url.searchParams.get('depth') !== '0';
+  appendFileSync(
+    process.env.COSMIC_TEST_COUNTER,
+    directory ? 'H' : detail ? 'D' : upcoming ? 'U' : '1'
+  );
   await new Promise(resolve => setTimeout(resolve, 40));
   const published = existsSync(process.env.COSMIC_TEST_COUNTER + '.published');
   if (
@@ -59,10 +63,22 @@ globalThis.fetch = async function (input, init) {
       total: 1,
     });
   }
-  if (type === 'regular-hosts' && slug) {
+  if (directory) {
+    const edited = existsSync(process.env.COSMIC_TEST_COUNTER + '.renamed');
+    const hosts = Array.from({ length: 10 }, (_, i) => ({
+      id: 'presenter-' + i,
+      type,
+      slug: edited && i === 0 ? 'new-presenter' : 'presenter-' + i,
+      title: edited && i === 0 ? 'Renamed presenter' : 'Fixture presenter ' + i,
+      metadata: {},
+    }));
+    const pattern = query.title && new RegExp(query.title.$regex, 'i');
+    const objects = hosts.filter(
+      host => (!slug || host.slug === slug) && (!pattern || pattern.test(host.title))
+    );
     return Response.json({
-      objects: [{ id: slug, type, slug, title: 'Fixture presenter', metadata: {} }],
-      total: 1,
+      objects: objects.slice(0, Number(url.searchParams.get('limit'))),
+      total: objects.length,
     });
   }
   if (upcoming) {

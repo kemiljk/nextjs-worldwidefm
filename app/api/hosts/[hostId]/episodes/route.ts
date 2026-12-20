@@ -1,3 +1,4 @@
+import { toShowCardData } from '@/lib/show-card-data';
 import { NextRequest, NextResponse } from 'next/server';
 import { getHostArchive, transformShowToViewData } from '@/lib/cosmic-service';
 
@@ -11,9 +12,11 @@ export async function GET(
     const offset = parseInt(searchParams.get('offset') || '0');
     const limit = parseInt(searchParams.get('limit') || '20');
 
-    const response = await getHostArchive(hostId, limit, offset, 'api');
-
-    const transformedShows = (response.objects || []).map(transformShowToViewData);
+    const cards = searchParams.get('view') === 'card';
+    const response = await getHostArchive(hostId, limit, offset, cards ? 'card' : 'api');
+    const transformedShows = cards
+      ? response.objects.map(toShowCardData)
+      : response.objects.map(transformShowToViewData);
 
     const hasNext = transformedShows.length === limit && offset + limit < (response.total || 0);
 

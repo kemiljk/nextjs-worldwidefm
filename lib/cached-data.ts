@@ -1,3 +1,5 @@
+import { cache } from 'react';
+import { hostDirectory } from './host-directory';
 import type { AboutPage, MembershipPage } from './cosmic-service';
 
 import { getPublicObject, getPublicObjects } from './cosmic-public';
@@ -10,14 +12,20 @@ export async function getCachedGenres() {
   return response.objects as { id: string; slug: string; title: string }[];
 }
 
-export async function getCachedHostBySlug(slug: string) {
+const profileFields =
+  'id,slug,title,type,content,metadata.description,metadata.image,metadata.external_image_url,metadata.instagram,metadata.genres.id,metadata.genres.title,metadata.genres.slug,metadata.genres.name,metadata.locations.id,metadata.locations.title,metadata.locations.slug,metadata.location';
+
+// Metadata and page rendering share one lookup within the same React request.
+export const getCachedHostBySlug = cache(async (slug: string) => {
+  const hosts = await hostDirectory(profileFields, ['genres', 'locations']);
+  if (hosts) return hosts.find((host: { slug: string }) => host.slug === slug) ?? null;
   return (
     await getPublicObject(
       { type: 'regular-hosts', slug },
       { props: 'id,slug,title,type,content,metadata', depth: 2 }
     )
   ).object;
-}
+});
 
 export async function getCachedTakeoverBySlug(slug: string) {
   return (

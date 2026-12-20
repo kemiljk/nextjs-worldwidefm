@@ -91,7 +91,7 @@ export function getHostArchive(
     },
     {
       props: projection === 'api' ? API_PROPS : CARD_PROPS,
-      episodeLinks: EPISODE_LINKS,
+      relationshipTags: EPISODE_LINKS,
       depth: 1,
       limit,
       skip: offset,
@@ -114,7 +114,7 @@ export async function getUpcomingHostShows(
   };
   const options = {
     props: CARD_PROPS,
-    episodeLinks: EPISODE_LINKS,
+    relationshipTags: EPISODE_LINKS,
     depth: 1,
     sort: 'metadata.broadcast_date',
   };

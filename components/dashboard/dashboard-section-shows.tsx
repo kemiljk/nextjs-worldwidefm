@@ -28,7 +28,7 @@ export function DashboardSectionShows({
         setLoading(true);
         setError(null);
 
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({ view: 'card' });
         if (genreId) params.set('genres', genreId);
         if (hostId) params.set('hosts', hostId);
         params.set('limit', String(limit));
