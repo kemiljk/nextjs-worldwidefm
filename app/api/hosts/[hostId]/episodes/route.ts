@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRadioShows } from '@/lib/cosmic-service';
-import { transformShowToViewData } from '@/lib/cosmic-service';
-import { EPISODE_PROPS } from '@/lib/episode-service';
+import { getHostArchive, transformShowToViewData } from '@/lib/cosmic-service';
 
 export async function GET(
   request: NextRequest,
@@ -13,14 +11,7 @@ export async function GET(
     const offset = parseInt(searchParams.get('offset') || '0');
     const limit = parseInt(searchParams.get('limit') || '20');
 
-    const response = await getRadioShows({
-      filters: { host: hostId },
-      limit,
-      skip: offset,
-      sort: '-metadata.broadcast_date',
-      props: EPISODE_PROPS,
-      depth: 1,
-    });
+    const response = await getHostArchive(hostId, limit, offset, 'api');
 
     const transformedShows = (response.objects || []).map(transformShowToViewData);
 

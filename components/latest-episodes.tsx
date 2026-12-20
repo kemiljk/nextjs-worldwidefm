@@ -17,8 +17,14 @@ export default async function LatestEpisodes({
   const limit = hasHeroItems ? 20 : baseLimit;
   const offset = hasHeroItems ? 0 : 2;
 
-  const response = await getEpisodesForShows({ limit, offset, listenBackOnly: true });
-  const episodes = response.shows || [];
+  // The homepage already reads the first 20 playable shows for its hero.
+  const reuseFirstPage = offset + limit <= 20;
+  const response = await getEpisodesForShows({
+    limit: reuseFirstPage ? 20 : limit,
+    offset: reuseFirstPage ? 0 : offset,
+    listenBackOnly: true,
+  });
+  const episodes = reuseFirstPage ? response.shows.slice(offset, offset + limit) : response.shows;
 
   if (episodes.length === 0) {
     return null;

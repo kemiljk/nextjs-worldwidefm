@@ -1,3 +1,5 @@
+import { cacheLife, cacheTag } from 'next/cache';
+import { SCHEDULE_PROPS } from './episode-fields';
 import { episodeIndex } from './episode-references';
 import { getPublicObjects } from '@/lib/cosmic-public';
 import { resolveEpisodeImage } from './episode-image';
@@ -264,9 +266,6 @@ async function fetchManualOverrides(dayDates: Partial<ScheduleDayMap>): Promise<
   }
 }
 
-const SCHEDULE_EPISODE_PROPS =
-  'id,slug,title,created_at,modified_at,metadata.broadcast_date,metadata.broadcast_time,metadata.duration,metadata.image,metadata.external_image_url,metadata.genres,metadata.regular_hosts';
-
 async function fetchEpisodesForWeek(dates: string[]): Promise<EpisodeObject[]> {
   const episodes: EpisodeObject[] = [];
   const limit = 100;
@@ -277,7 +276,7 @@ async function fetchEpisodesForWeek(dates: string[]): Promise<EpisodeObject[]> {
         'metadata.broadcast_date': { $in: dates },
       },
       {
-        props: SCHEDULE_EPISODE_PROPS,
+        props: SCHEDULE_PROPS,
         episodeLinks: ['genres', 'hosts'],
         depth: 1,
         limit,
@@ -291,12 +290,10 @@ async function fetchEpisodesForWeek(dates: string[]): Promise<EpisodeObject[]> {
   return episodes;
 }
 
-async function fetchAutomaticEpisodes(dayDates: Partial<ScheduleDayMap>): Promise<ScheduleShow[]> {
-  const targetDates = UK_WEEK_DAYS.map(day => dayDates[day]).filter(Boolean) as string[];
-  if (targetDates.length === 0) {
-    return [];
-  }
-
+async function fetchAutomaticEpisodes(
+  dayDates: ScheduleDayMap,
+  targetDates: string[]
+): Promise<ScheduleShow[]> {
   try {
     const weekdays = new Map(UK_WEEK_DAYS.map(day => [dayDates[day], day]));
     const allEpisodes = await fetchEpisodesForWeek(targetDates);
@@ -347,15 +344,27 @@ export function sortScheduleItems(items: ScheduleShow[]): ScheduleShow[] {
   });
 }
 
-export async function getWeeklySchedule(): Promise<WeeklyScheduleResult> {
-  try {
-    const { dayDates, orderedDays } = getRollingUkWeek();
-    const [manualOverrides, automaticEpisodes] = await Promise.all([
-      fetchManualOverrides(dayDates),
-      fetchAutomaticEpisodes(dayDates),
-    ]);
+type Week = ReturnType<typeof getRollingUkWeek>;
 
-    const scheduleItems = sortScheduleItems(mergeScheduleItems(manualOverrides, automaticEpisodes));
+async function readSchedule({ startOfWeek, dayDates, orderedDays }: Week, live: boolean) {
+  // startOfWeek is London wall midnight represented as UTC. The final
+  // weekday is also yesterday's weekday, so reuse its weekly template.
+  const yesterday = new Date(startOfWeek.getTime() - 86400000).toISOString().slice(0, 10);
+  const dates = [yesterday, ...Object.values(dayDates)];
+  const window = live ? { ...dayDates, [orderedDays[6]]: yesterday } : dayDates;
+  // Both windows request the same eight dates so they share each Cosmic page.
+  const [manual, automatic] = await Promise.all([
+    fetchManualOverrides(window),
+    fetchAutomaticEpisodes(window, dates),
+  ]);
+  return sortScheduleItems(mergeScheduleItems(manual, automatic));
+}
+
+export async function getWeeklySchedule(): Promise<WeeklyScheduleResult> {
+  const week = getRollingUkWeek();
+  const { dayDates, orderedDays } = week;
+  try {
+    const scheduleItems = await readSchedule(week, false);
 
     return {
       scheduleItems,
@@ -365,7 +374,6 @@ export async function getWeeklySchedule(): Promise<WeeklyScheduleResult> {
     };
   } catch (error) {
     console.error('[Schedule] Unexpected error generating schedule', error);
-    const { dayDates, orderedDays } = getRollingUkWeek();
     return {
       scheduleItems: [],
       dayDates,
@@ -384,32 +392,41 @@ function extractEpisodeSlugFromUrl(url: string): string | null {
   return slug || null;
 }
 
+// Only cache the timetable. A listener arriving at the exact end of a show
+// must see its successor even when every source row is still warm.
+async function liveSlots(week: Week) {
+  'use cache';
+  cacheLife({ stale: 30, revalidate: 60, expire: 120 });
+  cacheTag('public-content', 'content-relationships', 'schedule', 'episodes', 'hosts', 'genres');
+  const items = await readSchedule(week, true);
+  const today = week.dayDates[week.orderedDays[0]];
+  return compileScheduleSlots(items.filter(item => item.date <= today));
+}
+
+export function compileScheduleSlots(items: ScheduleShow[]) {
+  return items.flatMap(({ date, show_time, duration, name, url }) => {
+    const start = parseLondonDateTime(date, show_time);
+    if (!start || !(duration > 0)) return [];
+    const startMs = start.getTime();
+    return [{ startMs, endMs: startMs + duration * 60000, name, url }];
+  });
+}
+
 export async function getCurrentScheduleShow(): Promise<CurrentScheduleShow | null> {
-  const { scheduleItems, error } = await getWeeklySchedule();
-  if (error) throw new Error(error);
-  return selectCurrentScheduleShow(scheduleItems, Date.now());
+  const slots = await liveSlots(getRollingUkWeek());
+  return selectCurrentScheduleShow(slots, Date.now());
 }
 
 export function selectCurrentScheduleShow(
-  scheduleItems: ScheduleShow[],
+  slots: ReturnType<typeof compileScheduleSlots>,
   now: number
 ): CurrentScheduleShow | null {
-  for (const item of scheduleItems) {
-    const start = parseLondonDateTime(item.date, item.show_time);
-    if (!start) {
-      continue;
-    }
-
-    const endMs = start.getTime() + item.duration * 60 * 1000;
-    if (now >= start.getTime() && now < endMs) {
-      return {
-        name: item.name,
-        url: item.url || '/schedule',
-        slug: extractEpisodeSlugFromUrl(item.url),
-        endsAt: new Date(endMs).toISOString(),
-      };
-    }
-  }
-
-  return null;
+  const slot = slots.find(({ startMs, endMs }) => now >= startMs && now < endMs);
+  if (!slot) return null;
+  return {
+    name: slot.name,
+    url: slot.url || '/schedule',
+    slug: extractEpisodeSlugFromUrl(slot.url),
+    endsAt: new Date(slot.endMs).toISOString(),
+  };
 }

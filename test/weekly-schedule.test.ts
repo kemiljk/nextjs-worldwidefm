@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, mock, setSystemTime } from 'bun:test';
 
 mock.module('server-only', () => ({}));
+mock.module('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 
 type Query = Record<string, unknown>;
 let lookups: string[] = [];
@@ -29,7 +30,7 @@ mock.module('@/lib/cosmic-public', () => ({
   },
 }));
 
-const { getWeeklySchedule } = await import('@/lib/schedule-service');
+const { getWeeklySchedule, getCurrentScheduleShow } = await import('@/lib/schedule-service');
 
 const episode = (date: string, time: string, title: string) => ({
   id: `id-${title}`,
@@ -128,5 +129,39 @@ describe('getWeeklySchedule', () => {
       'Second',
       'First',
     ]);
+  });
+});
+
+describe('overnight live shows', () => {
+  afterAll(() => setSystemTime());
+  for (const [date, now, end] of [
+    ['2026-12-31', '2027-01-01T00:10:00Z', '2027-01-01T00:30:00.000Z'],
+    ['2026-07-31', '2026-07-31T23:10:00Z', '2026-07-31T23:30:00.000Z'],
+  ]) {
+    it(
+      'keeps the show after London midnight on ' + date + ' without extending the calendar',
+      async () => {
+        setSystemTime(new Date(now));
+        scheduleBlocks = {};
+        episodes = [episode(date, '23:30', 'Night Shift')];
+        const live = await getCurrentScheduleShow();
+        expect(live).toMatchObject({ slug: 'night-shift', endsAt: end });
+        expect((await getWeeklySchedule()).scheduleItems).toEqual([]);
+        setSystemTime(new Date(end));
+        expect(await getCurrentScheduleShow()).toBeNull();
+      }
+    );
+  }
+  it('handles a weekly override that runs into the next day', async () => {
+    setSystemTime(new Date('2026-11-27T00:10:00Z'));
+    scheduleBlocks = {
+      thursday: {
+        show: [
+          { episode: episode('2026-11-01', '14:30', 'Rerun'), broadcast_time_override: '23:30' },
+        ],
+      },
+    };
+    episodes = [];
+    expect((await getCurrentScheduleShow())?.slug).toBe('rerun');
   });
 });

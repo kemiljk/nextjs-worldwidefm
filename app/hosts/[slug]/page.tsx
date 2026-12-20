@@ -2,8 +2,7 @@ import { Metadata } from 'next';
 import { connection } from 'next/server';
 import React from 'react';
 import { notFound } from 'next/navigation';
-import { getRadioShows } from '@/lib/cosmic-service';
-import { EPISODE_PROPS } from '@/lib/episode-service';
+import { getHostArchive, getUpcomingHostShows } from '@/lib/cosmic-service';
 import { generateBaseMetadata } from '@/lib/metadata-utils';
 import { toShowCardData as transformShowToViewData } from '@/lib/show-card-data';
 import { getCachedHostBySlug } from '@/lib/cached-data';
@@ -69,25 +68,13 @@ export default async function HostPage({ params }: { params: Promise<{ slug: str
     return { objects: [], total: 0 };
   };
   const [initialHostShows, upcomingHostShows, canonicalGenres, user] = await Promise.all([
-    getRadioShows({
-      filters: { host: host.id },
-      limit: PAGE_SIZE,
-      sort: '-metadata.broadcast_date',
-      props: EPISODE_PROPS,
-      depth: 1,
-    }).catch(noShows),
-    getRadioShows({
-      filters: { host: host.id, upcoming: true },
-      limit: 8,
-      sort: 'metadata.broadcast_date',
-      props: EPISODE_PROPS,
-      depth: 1,
-    }).catch(noShows),
+    getHostArchive(host.id, PAGE_SIZE).catch(noShows),
+    getUpcomingHostShows(host.id, 8).catch(error => noShows(error).objects),
     getCanonicalGenres(),
     getAuthUser(),
   ]);
   const initialShows = (initialHostShows.objects || []).map(transformShowToViewData);
-  const upcomingShows = (upcomingHostShows.objects || []).map(transformShowToViewData);
+  const upcomingShows = upcomingHostShows.map(transformShowToViewData);
   const initialHasNext =
     initialShows.length === PAGE_SIZE && initialShows.length < (initialHostShows.total || 0);
 

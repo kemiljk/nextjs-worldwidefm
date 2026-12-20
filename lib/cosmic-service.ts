@@ -1,6 +1,6 @@
 import 'server-only';
 import type { RadioShowObject } from './cosmic-config';
-import { extractDatePart } from './date-utils';
+import { API_PROPS, CARD_PROPS, EPISODE_LINKS } from './episode-fields';
 import { getPublicObjects } from './cosmic-public';
 
 export interface TimelineItem {
@@ -77,118 +77,67 @@ export interface MembershipPage {
   metadata: unknown;
 }
 
-export async function getRadioShows(
-  params: {
-    limit?: number;
-    skip?: number;
-    sort?: string;
-    status?: string;
-    exclude_ids?: string[];
-    /** Narrower props/depth for card lists; defaults return full episodes. */
-    props?: string;
-    depth?: number;
-    filters?: {
-      genre?: string;
-      host?: string;
-      takeover?: string;
-      isNew?: boolean;
-      /** Published episodes broadcasting after today, e.g. a series announced ahead of time. */
-      upcoming?: boolean;
-    };
-  } = {}
-): Promise<{ objects: RadioShowObject[]; total: number }> {
-  try {
-    let query: Record<string, unknown> = {
+export function getHostArchive(
+  hostId: string,
+  limit: number,
+  offset = 0,
+  projection: 'card' | 'api' = 'card'
+) {
+  return getPublicObjects(
+    {
       type: 'episode',
-      status: params.status || 'published',
-    };
-
-    if (params.exclude_ids && params.exclude_ids.length > 0) {
-      query = {
-        ...query,
-        id: {
-          $nin: params.exclude_ids,
-        },
-      };
+      'metadata.regular_hosts.id': { $in: [hostId] },
+      'metadata.broadcast_date': { $lte: new Date().toISOString().slice(0, 10) },
+    },
+    {
+      props: projection === 'api' ? API_PROPS : CARD_PROPS,
+      episodeLinks: EPISODE_LINKS,
+      depth: 1,
+      limit,
+      skip: offset,
+      sort: '-metadata.broadcast_date',
     }
+  );
+}
 
-    const today = new Date();
-    const todayStr = extractDatePart(today.toISOString());
+const upcomingWindow = 100;
 
-    if (params.filters) {
-      const { genre, host, takeover, isNew, upcoming } = params.filters;
-
-      if (upcoming) {
-        query = {
-          ...query,
-          'metadata.broadcast_date': { $gt: todayStr },
-        };
-      } else if (isNew) {
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-        query = {
-          ...query,
-          'metadata.broadcast_date': {
-            $gte: extractDatePart(thirtyDaysAgo.toISOString()),
-            $lte: todayStr,
-          },
-        };
-      } else {
-        query = {
-          ...query,
-          'metadata.broadcast_date': { $lte: todayStr },
-        };
-      }
-
-      if (genre) {
-        query = {
-          ...query,
-          'metadata.genres.id': genre,
-        };
-      }
-
-      if (host) {
-        const hosts = Array.isArray(host) ? host : [host];
-        query = {
-          ...query,
-          'metadata.regular_hosts.id': { $in: hosts },
-        };
-      }
-
-      if (takeover) {
-        query = {
-          ...query,
-          'metadata.takeovers.id': takeover,
-        };
-      }
-    } else {
-      query = {
-        ...query,
-        'metadata.broadcast_date': { $lte: todayStr },
-      };
-    }
-
-    const response = await getPublicObjects(query, {
-      props: params.props || 'id,slug,title,metadata,type',
-      limit: params.limit || 10,
-      skip: params.skip || 0,
-      sort: params.sort || '-metadata.broadcast_date',
-      depth: params.depth ?? 2,
-    });
-    return {
-      objects: response.objects || [],
-      total: response.total || 0,
-    };
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        name: error.name,
-      });
-    }
-    throw error;
+// Most hosts have no future broadcast. Share one ordered query across host
+// pages, but never infer absence from a truncated or unresolved result.
+export async function getUpcomingHostShows(
+  hostId: string,
+  limit: number
+): Promise<RadioShowObject[]> {
+  const query = {
+    type: 'episode',
+    'metadata.broadcast_date': { $gt: new Date().toISOString().slice(0, 10) },
+  };
+  const options = {
+    props: CARD_PROPS,
+    episodeLinks: EPISODE_LINKS,
+    depth: 1,
+    sort: 'metadata.broadcast_date',
+  };
+  const { objects, total } = await getPublicObjects(query, { ...options, limit: upcomingWindow });
+  const shows: RadioShowObject[] = objects;
+  if (
+    shows.length < upcomingWindow &&
+    shows.length === total &&
+    shows.every(show => {
+      const hosts = show.metadata?.regular_hosts;
+      return hosts == null || (Array.isArray(hosts) && hosts.every(host => !!host?.id));
+    })
+  ) {
+    return shows
+      .filter(show => show.metadata?.regular_hosts?.some(host => host.id === hostId))
+      .slice(0, limit);
   }
+  return (
+    await getPublicObjects(
+      { ...query, 'metadata.regular_hosts.id': { $in: [hostId] } },
+      { ...options, limit }
+    )
+  ).objects;
 }
 
 export { transformShowToViewData } from './transform-show-to-view-data';

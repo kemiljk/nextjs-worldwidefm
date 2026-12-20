@@ -151,6 +151,26 @@ try {
     'Episode search stayed warm across five unrelated edits and refreshed on a genre change'
   );
 
+  const upcomingReads = () => readFileSync(counter, 'utf8').split('U').length - 1;
+  const hosts = async () => {
+    for (let i = 0; i < 10; i++) {
+      const res = await fetch('http://127.0.0.1:' + port + '/hosts/presenter-' + i);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.match(html, /Fixture presenter/);
+      assert.equal(html.includes('Future Concert'), i === 0);
+    }
+  };
+  await hosts();
+  const cold = upcomingReads();
+  await hosts();
+  assert.equal(upcomingReads(), cold, 'no warm host schedule reads');
+  await post('revalidate', { object: { type: 'episode', id: 'future', slug: 'future-concert' } });
+  await hosts();
+  console.log('Upcoming reads over ten hosts', { cold, afterEdit: upcomingReads() - cold });
+  assert.equal(cold, 1);
+  assert.equal(upcomingReads() - cold, 1);
+
   const details = () => readFileSync(counter, 'utf8').split('D').length - 1;
   const readPair = async () => {
     for (const slug of ['first-show', 'second-show']) {
@@ -204,6 +224,23 @@ try {
   assert.equal(await missing(), true);
   assert.equal(details(), initial + 3);
   assert.equal(await liveLink(), null);
+  const onAir = async () => {
+    const res = await fetch('http://127.0.0.1:' + port + '/api/live/current');
+    assert.equal(res.status, 200);
+    return (await res.json()).scheduleShow?.slug;
+  };
+  const onAirObject = { type: 'episode', id: 'on-air', slug: 'on-air' };
+  writeFileSync(counter + '.onair', '');
+  assert.equal(await onAir(), undefined);
+  await post('revalidate', { object: onAirObject });
+  assert.equal(await onAir(), 'on-air');
+  const warm = count();
+  for (let i = 0; i < 10; i++) assert.equal(await onAir(), 'on-air');
+  assert.equal(count(), warm, 'warm live timetable');
+  rmSync(counter + '.onair');
+  await post('revalidate', { object: onAirObject });
+  assert.equal(await onAir(), undefined);
+  console.log('Live timetable followed edits with no extra reads across ten warm requests');
   console.log('Both the episode page and live fallback link followed publication and deletion');
 } finally {
   if (server.exitCode === null && !server.signalCode) {

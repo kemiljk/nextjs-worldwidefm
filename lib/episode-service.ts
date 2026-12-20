@@ -1,3 +1,10 @@
+import {
+  API_PROPS,
+  CARD_PROPS,
+  DETAIL_PROPS,
+  EPISODE_LINKS,
+  RELATED_EPISODE_PROPS,
+} from './episode-fields';
 import { getPublicObject, getPublicObjects } from './cosmic-public';
 import { cosmic } from './cosmic-config';
 import { EpisodeObject } from './cosmic-types';
@@ -28,18 +35,6 @@ export interface EpisodeResponse {
   hasNext: boolean;
 }
 
-const EPISODE_LINKS = ['genres', 'hosts', 'locations', 'takeovers'] as const;
-
-/** Fields episode cards need; much lighter than full episodes. */
-export const EPISODE_PROPS =
-  'id,slug,title,type,created_at,metadata.image,metadata.external_image_url,metadata.broadcast_date,metadata.broadcast_time,metadata.description,metadata.subtitle,metadata.player,metadata.duration,metadata.genres,metadata.regular_hosts,metadata.locations,metadata.takeovers,metadata.featured_on_homepage';
-
-const EPISODE_DETAIL_PROPS =
-  'id,slug,title,type,status,created_at,metadata.image,metadata.external_image_url,metadata.broadcast_date,metadata.broadcast_date_old,metadata.broadcast_time,metadata.description,metadata.subtitle,metadata.body_text,metadata.player,metadata.tracklist,metadata.duration,metadata.genres,metadata.regular_hosts,metadata.locations,metadata.takeovers,metadata.featured_on_homepage';
-
-const RELATED_EPISODE_PROPS =
-  'id,slug,title,metadata.broadcast_date,metadata.image,metadata.external_image_url,metadata.genres,metadata.regular_hosts';
-
 /**
  * Get yesterday's date string for filtering episodes (excludes future broadcasts)
  * This is computed fresh each time to ensure date accuracy
@@ -56,7 +51,10 @@ function getThirtyDaysAgoDateString(): string {
   return thirtyDaysAgo.toISOString().slice(0, 10);
 }
 
-export async function getEpisodes(params: EpisodeParams = {}): Promise<EpisodeResponse> {
+export async function getEpisodes(
+  params: EpisodeParams = {},
+  projection: 'card' | 'api' = 'card'
+): Promise<EpisodeResponse> {
   const baseLimit = params.limit || SEARCH_PAGE_SIZE;
   const offset = params.offset || 0;
   const yesterdayStr = getYesterdayDateString();
@@ -89,7 +87,7 @@ export async function getEpisodes(params: EpisodeParams = {}): Promise<EpisodeRe
 
     const fetchLimit = Math.min(baseLimit * 5, 200);
     const { objects: episodes } = await getPublicObjects(query, {
-      props: EPISODE_PROPS,
+      props: projection === 'api' ? API_PROPS : CARD_PROPS,
       episodeLinks: EPISODE_LINKS,
       limit: fetchLimit,
       depth: 1,
@@ -183,7 +181,7 @@ export async function getEpisodes(params: EpisodeParams = {}): Promise<EpisodeRe
         : '-metadata.broadcast_date');
 
   const { objects: episodes, total: totalCount } = await getPublicObjects(query, {
-    props: EPISODE_PROPS,
+    props: projection === 'api' ? API_PROPS : CARD_PROPS,
     episodeLinks: EPISODE_LINKS,
     limit: baseLimit,
     skip: offset,
@@ -200,12 +198,15 @@ export async function getEpisodes(params: EpisodeParams = {}): Promise<EpisodeRe
   };
 }
 
-export async function getEpisodesForShows(params: EpisodeParams = {}): Promise<{
+export async function getEpisodesForShows(
+  params: EpisodeParams = {},
+  projection: 'card' | 'api' = 'card'
+): Promise<{
   shows: EpisodeObject[];
   total: number;
   hasNext: boolean;
 }> {
-  const result = await getEpisodes(params);
+  const result = await getEpisodes(params, projection);
 
   return {
     shows: result.episodes,
@@ -396,7 +397,7 @@ async function fetchEpisodeBySlugFromCosmic(
 
   try {
     const response = await withRetry(async () => {
-      let request = cosmic.objects.findOne(query).props(EPISODE_DETAIL_PROPS).depth(1);
+      let request = cosmic.objects.findOne(query).props(DETAIL_PROPS).depth(1);
       request = options.includeDrafts ? request.status('any') : request.status('published');
       return request;
     }, `episode:${slugToFetch}`);
@@ -423,7 +424,7 @@ export async function getEpisodeBySlug(
     (
       await getPublicObject(
         { type: 'episode', slug: value },
-        { props: EPISODE_DETAIL_PROPS, depth: 1, episodeLinks: EPISODE_LINKS }
+        { props: DETAIL_PROPS, depth: 1, episodeLinks: EPISODE_LINKS }
       )
     ).object as EpisodeObject | null;
   const episode = await read(slug);

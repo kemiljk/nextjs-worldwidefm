@@ -19,12 +19,14 @@ globalThis.fetch = async function (input, init) {
   }
   if (url.hostname !== 'api.cosmicjs.com') return original(input, init);
   if ((init?.method || input.method || 'GET') !== 'GET') throw new Error('Unexpected Cosmic write');
-  const { type, slug } = JSON.parse(url.searchParams.get('query'));
+  const query = JSON.parse(url.searchParams.get('query'));
+  const { type, slug } = query;
+  const upcoming = type === 'episode' && query['metadata.broadcast_date']?.$gt;
   if (url.searchParams.get('use_cache') !== 'true')
     throw new Error('Expected a cached public read');
   const title = 'Test Radio ' + ++revision;
   const detail = type === 'episode' && typeof slug === 'string';
-  appendFileSync(process.env.COSMIC_TEST_COUNTER, detail ? 'D' : '1');
+  appendFileSync(process.env.COSMIC_TEST_COUNTER, detail ? 'D' : upcoming ? 'U' : '1');
   await new Promise(resolve => setTimeout(resolve, 40));
   const published = existsSync(process.env.COSMIC_TEST_COUNTER + '.published');
   if (
@@ -37,6 +39,50 @@ globalThis.fetch = async function (input, init) {
         ? [{ type, id: 'id-new-show', slug: 'new-show', title: 'New Programme' }]
         : [],
     });
+  }
+  if (
+    type === 'episode' &&
+    query['metadata.broadcast_date']?.$in &&
+    existsSync(process.env.COSMIC_TEST_COUNTER + '.onair')
+  ) {
+    const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/London' }).format(new Date());
+    return Response.json({
+      objects: [
+        {
+          type,
+          id: 'on-air',
+          slug: 'on-air',
+          title: 'On Air',
+          metadata: { broadcast_date: date, broadcast_time: '00:00', duration: '1560' },
+        },
+      ],
+      total: 1,
+    });
+  }
+  if (type === 'regular-hosts' && slug) {
+    return Response.json({
+      objects: [{ id: slug, type, slug, title: 'Fixture presenter', metadata: {} }],
+      total: 1,
+    });
+  }
+  if (upcoming) {
+    const host = query['metadata.regular_hosts.id']?.$in[0];
+    const objects =
+      host && host !== 'presenter-0'
+        ? []
+        : [
+            {
+              type,
+              id: 'future',
+              title: 'Future Concert',
+              slug: 'future-concert',
+              metadata: {
+                broadcast_date: '2099-01-01',
+                regular_hosts: [{ id: 'presenter-0', title: 'Fixture presenter' }],
+              },
+            },
+          ];
+    return Response.json({ objects, total: objects.length });
   }
   if (detail && slug === 'new-show' && !published) {
     return Response.json({ message: 'No objects found' }, { status: 404 });

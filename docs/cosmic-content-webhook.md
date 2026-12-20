@@ -25,6 +25,12 @@ The public transport sends `status=published` and `use_cache=true`. The fetch op
 - A linked host or genre edit refreshes affected kinds of reads. A homepage or navigation edit leaves episode search and individual archive details warm. A manual `episodes` purge still covers both lists and details.
 - The RadioCult schedule is sorted when its shared entry is filled. The live endpoint selects the active show after the read and looks up fallback links against a tagged Cosmic list. There is no separate timer for a missing link. A tab already open still needs its next metadata refresh.
 
+## Shared episode reads
+
+Host pages share one ascending list of published future episodes. If it reaches 100 rows, falls short of the reported total, or contains unresolved host references, the server asks Cosmic for that host directly. Host archives still have separate pages. Episode cards request link fields and host artwork, detail pages also request Instagram handles, and the JSON APIs retain their full relationships.
+
+The calendar and player share a query covering yesterday and the seven London calendar days starting today. Only the player considers yesterday's overnight shows. It caches the compiled start and end times locally for 60 seconds between refreshes, with webhook invalidation. The clock comparison runs on every request that reaches the handler.
+
 ## Production webhook
 
 The production bucket already has an objects webhook. Check it before adding another.

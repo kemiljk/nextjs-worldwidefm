@@ -12,11 +12,14 @@ export async function GET(
     const offset = parseInt(searchParams.get('offset') || '0');
     const limit = parseInt(searchParams.get('limit') || '20');
 
-    const response = await getEpisodesForShows({
-      takeover: takeoverId,
-      limit,
-      offset,
-    });
+    const response = await getEpisodesForShows(
+      {
+        takeover: takeoverId,
+        limit,
+        offset,
+      },
+      'api'
+    );
 
     const transformedShows = (response.shows || []).map(transformShowToViewData);
     const hasNext = transformedShows.length === limit && offset + limit < (response.total || 0);

@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     if (genres.length > 0) {
       promises.push(
         fetchWithTimeout(
-          getEpisodesForShows({ genre: genres, limit: perRequestLimit, offset: 0 }),
+          getEpisodesForShows({ genre: genres, limit: perRequestLimit, offset: 0 }, 'api'),
           8000
         )
       );
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     if (hosts.length > 0) {
       promises.push(
         fetchWithTimeout(
-          getEpisodesForShows({ host: hosts, limit: perRequestLimit, offset: 0 }),
+          getEpisodesForShows({ host: hosts, limit: perRequestLimit, offset: 0 }, 'api'),
           8000
         )
       );
