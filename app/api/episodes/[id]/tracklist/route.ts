@@ -52,7 +52,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       ...(imageName ? { thumbnail: imageName } : {}),
     });
 
-    revalidateEpisodeCaches(slug);
+    revalidateEpisodeCaches(slug, id);
 
     return NextResponse.json({ success: true });
   } catch (error) {

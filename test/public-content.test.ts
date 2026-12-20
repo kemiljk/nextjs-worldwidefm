@@ -3,6 +3,8 @@ import { liveCacheHeaders } from '@/lib/live-cache';
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import {
   CONTENT_TAGS,
+  episodeReadTags,
+  isArchivedEpisode,
   changedContentTags,
   contentLifetime,
   contentTags,
@@ -182,4 +184,57 @@ it('member records and session objects never enter the public cache or evict the
     expect(changedContentTags(type, 'private')).toEqual([]);
   }
   expect(requests).toHaveLength(3);
+});
+
+it('episode edits clear lists, prior slugs, and negative entries without evicting unrelated details', () => {
+  const intersects = (a: string[], b: string[]) => a.some(tag => b.includes(tag));
+  fc.assert(
+    fc.property(
+      fc.uniqueArray(fc.integer({ min: 1, max: 99999 }), { minLength: 3, maxLength: 3 }),
+      ([a, b, c]) => {
+        const changed = changedContentTags('episode', 'show-' + b, 'id-' + a);
+        const prior = episodeReadTags(['hosts'], 'show-' + a, 'id-' + a);
+        const other = episodeReadTags(['hosts'], 'show-' + c, 'id-' + c);
+        expect(intersects(changed, prior)).toBe(true);
+        expect(intersects(changed, episodeReadTags([], 'show-' + b))).toBe(true);
+        expect(intersects(changed, episodeReadTags([]))).toBe(true);
+        expect(intersects(changed, other)).toBe(false);
+        for (const incomplete of [
+          changedContentTags('episode'),
+          changedContentTags('episode', 'show-' + b),
+          changedContentTags('episode', undefined, 'id-' + a),
+        ]) {
+          expect(intersects(incomplete, prior)).toBe(true);
+          expect(intersects(incomplete, other)).toBe(true);
+        }
+        expect(intersects(changedContentTags('regular-hosts'), prior)).toBe(true);
+      }
+    )
+  );
+});
+
+it('only playable details at least a week old qualify for the daily fallback', () => {
+  const now = Date.UTC(2026, 11, 20);
+  fc.assert(
+    fc.property(
+      fc.integer({ min: -31, max: 3650 }),
+      fc.constantFrom(null, '', '  ', '/station/show/'),
+      (age, player) => {
+        const broadcast_date = new Date(now - age * 86400000).toISOString().slice(0, 10);
+        const archived = isArchivedEpisode({ broadcast_date, player }, now);
+        expect(contentLifetime('episode', archived).revalidate).toBe(
+          age >= 7 && player?.trim() ? 86400 : 3600
+        );
+      }
+    )
+  );
+  for (const date of ['2026-02-30', 'unknown', '', undefined]) {
+    expect(isArchivedEpisode({ player: 'recording', broadcast_date: date }, now)).toBe(false);
+  }
+});
+
+it('cache dependencies stay out of the upstream request', async () => {
+  respond({ objects: [] });
+  await getPublicObjects({ type: 'episode' }, { depth: 1, episodeLinks: ['hosts', 'genres'] });
+  expect(requests[0].searchParams.has('episodeLinks')).toBe(false);
 });

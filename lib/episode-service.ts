@@ -28,6 +28,8 @@ export interface EpisodeResponse {
   hasNext: boolean;
 }
 
+const EPISODE_LINKS = ['genres', 'hosts', 'locations', 'takeovers'] as const;
+
 /** Fields episode cards need; much lighter than full episodes. */
 export const EPISODE_PROPS =
   'id,slug,title,type,created_at,metadata.image,metadata.external_image_url,metadata.broadcast_date,metadata.broadcast_time,metadata.description,metadata.subtitle,metadata.player,metadata.duration,metadata.genres,metadata.regular_hosts,metadata.locations,metadata.takeovers,metadata.featured_on_homepage';
@@ -88,6 +90,7 @@ export async function getEpisodes(params: EpisodeParams = {}): Promise<EpisodeRe
     const fetchLimit = Math.min(baseLimit * 5, 200);
     const { objects: episodes } = await getPublicObjects(query, {
       props: EPISODE_PROPS,
+      episodeLinks: EPISODE_LINKS,
       limit: fetchLimit,
       depth: 1,
     });
@@ -181,6 +184,7 @@ export async function getEpisodes(params: EpisodeParams = {}): Promise<EpisodeRe
 
   const { objects: episodes, total: totalCount } = await getPublicObjects(query, {
     props: EPISODE_PROPS,
+    episodeLinks: EPISODE_LINKS,
     limit: baseLimit,
     skip: offset,
     sort,
@@ -419,7 +423,7 @@ export async function getEpisodeBySlug(
     (
       await getPublicObject(
         { type: 'episode', slug: value },
-        { props: EPISODE_DETAIL_PROPS, depth: 1 }
+        { props: EPISODE_DETAIL_PROPS, depth: 1, episodeLinks: EPISODE_LINKS }
       )
     ).object as EpisodeObject | null;
   const episode = await read(slug);
@@ -438,7 +442,13 @@ async function relatedCandidates(
 ): Promise<EpisodeObject[]> {
   const { objects } = await getPublicObjects(
     { type: 'episode', 'metadata.broadcast_date': { $lte: today }, ...filter },
-    { props: RELATED_EPISODE_PROPS, limit: limit + 1, sort: '-metadata.broadcast_date', depth: 2 }
+    {
+      props: RELATED_EPISODE_PROPS,
+      limit: limit + 1,
+      sort: '-metadata.broadcast_date',
+      depth: 1,
+      episodeLinks: ['hosts', 'genres', 'takeovers'],
+    }
   );
   return objects.filter((episode: EpisodeObject) => episode.id !== episodeId).slice(0, limit);
 }

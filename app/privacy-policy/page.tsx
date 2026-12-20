@@ -11,9 +11,10 @@ async function getPrivacyPolicyContent() {
   try {
     const response = await getPublicObject(
       {
+        type: 'privacy',
         id: '68b2cb04dea361e2db6caf86',
       },
-      { props: 'slug,title,metadata,type' }
+      { props: 'slug,title,metadata,type', depth: 0 }
     );
 
     return response?.object || null;

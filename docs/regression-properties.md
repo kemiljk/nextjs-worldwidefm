@@ -42,3 +42,16 @@ With Node 26.15.1 and Bun 1.5.0, two local production servers returned the follo
 The visible schedule matched byte-for-byte in screenshots at 390 px in New York and 1,440 px in London. Each showed the same 14 slots as its baseline. The local title-matching fixture fell from 26.6350 to 0.7249 ms per 5,000 titles. Parsing a nonexistent London spring clock time fell from 4.1154 to 0.0059 ms. These are individual operations and do not predict overall request speed.
 
 Counting tracked TypeScript, JavaScript, MJS, JSX, TSX, and CSS files, the five application directories went from 47,964 to 38,201 lines. Including tests and scripts, the repository went from 62,968 to 54,372 lines. The application directories are `app`, `components`, `cosmic`, `hooks`, and `lib`.
+
+## Second pass against `98d7038`
+
+The local production replay uses an intercepted Cosmic transport. Only the initial fills and refreshes initiated by the app count as reads. No live content is edited.
+
+| Consumer | Reproduction | Baseline and expected behaviour |
+| --- | --- | --- |
+| Station operator paying for repeat searches | Warm episode search for `test`, then repeat it after each of five unrelated changes to the homepage, posts, videos, navigation, and schedule. | Each change triggered another upstream search. All five should reuse the existing result. A genre edit must still fetch fresh data. |
+| Listeners reopening the same archive pages during an edit | Warm two episode pages, edit a third episode, then reopen the first two. Edit just one of the first pair and repeat. | Both detail records were fetched each time. The unrelated edit should fetch neither, and the targeted edit should fetch one. These counts exclude shared related lists. |
+| A listener following the current broadcast while its episode is published | With no matching Cosmic schedule slot, resolve a RadioCult event before its Cosmic record exists. Publish the matching record, invalidate its tags, then request the same event again on the same process. | The previous per-title cache kept returning no link for up to 15 minutes. The next metadata request should resolve the new link. The reverse should happen on deletion. |
+| A listener opening the matching episode for a live show | Put a punctuation-only title ahead of a valid partial match in the published list. Resolve `Live` against `…` and `Jazz Live`. | The punctuation-only title normalised to an empty string and matched everything. The listener should receive the actual show link. |
+
+For a detail cached under slug S with stable ID I, the entry carries both the slug tag and ID tag. An edit that retains I and changes S to T therefore intersects the old entry by I and a cached miss for T by T. An unrelated edit with a different ID and a different slug intersects neither detail tag. This assumes unique slugs per type, stable IDs, and complete event identities. Missing identity information deliberately triggers broader invalidation. Generated tests check those intersections, and the production replay checks the observed fetch counts.

@@ -11,9 +11,10 @@ async function getContactInfo() {
   try {
     const response = await getPublicObject(
       {
+        type: 'contact-information',
         id: '67e7a9d799cf79c29934d8bc',
       },
-      { props: 'slug,title,metadata,type' }
+      { props: 'slug,title,metadata,type', depth: 0 }
     );
 
     return response?.object || null;

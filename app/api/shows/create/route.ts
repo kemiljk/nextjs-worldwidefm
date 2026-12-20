@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
       storedWithSubmission: boolean,
       details: Record<string, unknown> = {}
     ) => {
-      revalidateEpisodeCaches(object.slug);
+      revalidateEpisodeCaches(object.slug, object.id);
       const audioRecovery = await completeAudioRecoveryAfterCreate({
         episode: object,
         showTitle: validatedData.title,

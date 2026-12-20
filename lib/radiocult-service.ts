@@ -1,34 +1,6 @@
+import { cacheLife, cacheTag } from 'next/cache';
 import { isCurrentRadioEvent } from './radio-event-time';
-import { RadioShowObject } from './cosmic-config';
-
-function normalizeTitle(str: string): string {
-  return str
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-export const RADIOCULT_API_BASE_URL = 'https://api.radiocult.fm';
-
-const STATION_ID = process.env.NEXT_PUBLIC_RADIOCULT_STATION_ID || '';
-
-const RADIOCULT_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_RADIOCULT_PUBLISHABLE_KEY || '';
-const RADIOCULT_SECRET_KEY = process.env.RADIOCULT_SECRET_KEY || '';
-
-type CacheKey = string;
-const dataCache = new Map<
-  CacheKey,
-  {
-    data: unknown;
-    timestamp: number;
-  }
->();
-const CACHE_DURATION = 15 * 60 * 1000; // 15 minutes in milliseconds
-
-function createCacheKey(endpoint: string, params: Record<string, unknown> = {}): CacheKey {
-  return `${endpoint}:${JSON.stringify(params)}`;
-}
+import { getPublicObjects } from './cosmic-public';
 
 export interface RadioCultArtist {
   id: string;
@@ -48,22 +20,6 @@ export interface RadioCultArtist {
   updatedAt: string;
 }
 
-export interface RadioCultShow {
-  id: string;
-  name: string;
-  description?: string;
-  slug: string;
-  imageUrl?: string;
-  startTime: string;
-  endTime: string;
-  duration: number; // in minutes
-  artists: RadioCultArtist[];
-  tags: string[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-// RadioCult Event interface (a scheduled instance of a show)
 export interface RadioCultEvent {
   id: string;
   showId: string;
@@ -99,471 +55,106 @@ export interface RadioCultScheduleItem {
   tags?: string[];
   createdAt?: string;
   updatedAt?: string;
-  timezone?: string;
-  media?: { type: string };
-  entity?: string;
-  doRecord?: boolean;
-  exceptions?: unknown;
-  isRecurring?: boolean;
   created?: string;
-  rrule?: string;
   modified?: string;
-  endDateUtc?: string;
-  artistIds?: string[];
   startDateUtc?: string;
-  stationId?: string;
-  scheduleRangeStartUtc?: string;
-  scheduleRangeEndUtc?: string;
+  endDateUtc?: string;
 }
 
-export interface RadioCultShowsParams {
-  tag?: string;
-  searchTerm?: string;
-  artistId?: string;
-  limit?: number;
-  offset?: number;
-}
-
-export interface RadioCultEventsParams {
-  startDate?: string; // ISO timestamp
-  endDate?: string; // ISO timestamp
-  artistId?: string;
-  showId?: string;
-  limit?: number;
-  offset?: number;
-}
-
-export interface RadioCultTag {
-  id: string;
-  stationId: string;
-  name: string;
-  color: string;
-}
-
-async function fetchFromRadioCult<T>(
-  endpoint: string,
-  options: RequestInit = {},
-  useSecretKey: boolean = false,
-  noCache: boolean = false
-): Promise<T> {
-  const apiKey = useSecretKey ? RADIOCULT_SECRET_KEY : RADIOCULT_PUBLISHABLE_KEY;
-
-  if (!apiKey) {
-    throw new Error(
-      `RadioCult API key not provided. ${useSecretKey ? 'Secret' : 'Publishable'} key is required.`
-    );
-  }
-
-  if (!STATION_ID) {
-    throw new Error(
-      'RadioCult station ID not provided. Please set NEXT_PUBLIC_RADIOCULT_STATION_ID environment variable.'
-    );
-  }
-
-  const url = `${RADIOCULT_API_BASE_URL}${endpoint}`;
-
-  const headers = {
-    ...options.headers,
-    'x-api-key': apiKey,
+function toEvent(item: RadioCultScheduleItem): RadioCultEvent {
+  return {
+    id: item.id || item.originalId || item.slug || '',
+    showId: item.showId || item.originalId || '',
+    showName: item.title || item.name || '',
+    description: item.description || '',
+    slug: item.slug || '',
+    imageUrl: item.imageUrl || item.image?.url || '',
+    startTime: item.startTime || item.start || item.startDateUtc || '',
+    endTime: item.endTime || item.end || item.endDateUtc || '',
+    duration: item.duration || 0,
+    artists: item.artists || [],
+    tags: item.tags || [],
+    createdAt: item.createdAt || item.created || '',
+    updatedAt: item.updatedAt || item.modified || '',
   };
-
-  try {
-    const response = await fetch(url, {
-      ...options,
-      headers,
-      signal: options.signal || AbortSignal.timeout(6000),
-      next: {
-        revalidate: noCache ? 0 : 900, // No caching for live data, 15 min for others
-        tags: ['radiocult'],
-      },
-      ...(noCache && { cache: 'no-store' }),
-    });
-
-    if (!response.ok) {
-      console.error(
-        `RadioCult API error: ${response.status} ${response.statusText} for endpoint ${endpoint}`
-      );
-      throw new Error(`RadioCult API error: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-
-    if (data.success === false) {
-      console.error(
-        `RadioCult API success=false for endpoint ${endpoint}: ${data.error || 'Unknown error'}`
-      );
-      throw new Error(`RadioCult API error: ${data.error || 'Unknown error'}`);
-    }
-
-    return data as T;
-  } catch (error) {
-    console.error(`Error fetching from RadioCult API (${endpoint}):`, error);
-    throw error;
-  }
 }
 
-export async function getEvents(
-  params: RadioCultEventsParams = {},
-  forceRefresh = false
-): Promise<{ events: RadioCultEvent[]; total: number }> {
-  if (!STATION_ID || !RADIOCULT_PUBLISHABLE_KEY) {
-    console.log('RadioCult not configured, returning empty events');
-    return { events: [], total: 0 };
-  }
+async function getLiveScheduleEvents(station: string, day: number): Promise<RadioCultEvent[]> {
+  'use cache: remote';
+  cacheLife({ stale: 5, revalidate: 15, expire: 120 });
+  cacheTag('radiocult', 'schedule');
+  const key = process.env.NEXT_PUBLIC_RADIOCULT_PUBLISHABLE_KEY;
+  if (!station || !key) return [];
 
-  const queryParams = new URLSearchParams();
-
-  if (params.startDate) {
-    queryParams.append('startDate', params.startDate);
-  }
-
-  if (params.endDate) {
-    queryParams.append('endDate', params.endDate);
-  }
-
-  if (params.artistId) {
-    queryParams.append('artistId', params.artistId);
-  }
-
-  if (params.showId) {
-    queryParams.append('showId', params.showId);
-  }
-
-  if (params.limit) {
-    queryParams.append('limit', params.limit.toString());
-  }
-
-  if (params.offset) {
-    queryParams.append('offset', params.offset.toString());
-  }
-
-  // Use the schedule endpoint for all date-based requests according to RadioCult API
-  const endpoint = `/api/station/${STATION_ID}/schedule?${queryParams}`;
-
-  const cacheKey = createCacheKey(endpoint);
-  const cached = dataCache.get(cacheKey);
-
-  if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data as { events: RadioCultEvent[]; total: number };
-  }
-
-  try {
-    // Pass noCache when forceRefresh is true to bypass all caching
-    const data = await fetchFromRadioCult<{
-      events?: RadioCultEvent[];
-      schedules?: RadioCultScheduleItem[];
-      schedule?: RadioCultScheduleItem[];
-      total?: number;
-    }>(endpoint, {}, false, forceRefresh);
-
-    // Different endpoints have different response formats
-    let events: RadioCultEvent[] = [];
-    let total = 0;
-
-    if (data.schedules && Array.isArray(data.schedules)) {
-      events = data.schedules.map((item: RadioCultScheduleItem) => ({
-        id: item.id || item.originalId || item.slug || '',
-        showId: item.showId || item.originalId || '',
-        showName: item.title || item.name || '',
-        description: item.description || '',
-        slug: item.slug || '',
-        imageUrl: item.imageUrl || item.image?.url || '',
-        startTime: item.startTime || item.start || item.startDateUtc || '',
-        endTime: item.endTime || item.end || item.endDateUtc || '',
-        duration: item.duration || 0,
-        artists: item.artists || [],
-        tags: item.tags || [],
-        createdAt: item.createdAt || item.created || '',
-        updatedAt: item.updatedAt || item.modified || '',
-      }));
-      total = events.length;
-    } else if (data.events && Array.isArray(data.events)) {
-      events = data.events;
-      total = data.total || events.length;
-    } else if (data.schedule && Array.isArray(data.schedule)) {
-      events = data.schedule.map((item: RadioCultScheduleItem) => ({
-        id: item.id || item.slug || '',
-        showId: item.showId || '',
-        showName: item.title || item.name || '',
-        description: item.description || '',
-        slug: item.slug || '',
-        imageUrl: item.imageUrl || item.image?.url || '',
-        startTime: item.startTime || item.start || '',
-        endTime: item.endTime || item.end || '',
-        duration: item.duration || 0,
-        artists: item.artists || [],
-        tags: item.tags || [],
-        createdAt: item.createdAt || '',
-        updatedAt: item.updatedAt || '',
-      }));
-      total = events.length;
-    } else {
-      console.error('Unexpected response format from schedule endpoint:', data);
-      events = [];
-      total = 0;
+  // Include yesterday's overnight programmes and the coming week.
+  const query = new URLSearchParams({
+    startDate: new Date((day - 1) * 86400000).toISOString(),
+    endDate: new Date((day + 8) * 86400000).toISOString(),
+    limit: '200',
+  });
+  const response = await fetch(
+    `https://api.radiocult.fm/api/station/${station}/schedule?${query}`,
+    {
+      headers: { 'x-api-key': key },
+      signal: AbortSignal.timeout(6000),
+      cache: 'no-store',
     }
-
-    const result = { events, total };
-
-    dataCache.set(cacheKey, {
-      data: result,
-      timestamp: Date.now(),
-    });
-
-    return result;
-  } catch (error) {
-    console.error('Error fetching RadioCult events:', error);
-    if (forceRefresh) throw error;
-    return { events: [], total: 0 };
-  }
+  );
+  if (!response.ok) throw new Error(`RadioCult schedule failed (${response.status})`);
+  const data: {
+    success?: boolean;
+    events?: RadioCultEvent[];
+    schedules?: RadioCultScheduleItem[];
+    schedule?: RadioCultScheduleItem[];
+  } = await response.json();
+  if (data.success === false) throw new Error('RadioCult schedule unavailable');
+  let events: RadioCultEvent[];
+  if (Array.isArray(data.schedules)) events = data.schedules.map(toEvent);
+  else if (Array.isArray(data.events)) events = data.events;
+  else if (Array.isArray(data.schedule)) events = data.schedule.map(toEvent);
+  else throw new Error('Invalid RadioCult schedule response');
+  return events.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
 }
 
-export async function getEventBySlug(slug: string): Promise<RadioCultEvent | null> {
-  try {
-    const endpoint = `/api/station/${STATION_ID}/events/${slug}`;
-    const cacheKey = createCacheKey(endpoint);
-    const cached = dataCache.get(cacheKey);
-
-    if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-      return cached.data as RadioCultEvent | null;
-    }
-
-    const response = await fetch(`${RADIOCULT_API_BASE_URL}${endpoint}`, {
-      headers: {
-        'x-api-key': RADIOCULT_PUBLISHABLE_KEY,
-      },
-      next: {
-        revalidate: 900, // 15 minutes
-        tags: ['radiocult'],
-      },
-    });
-
-    if (!response.ok) {
-      console.error(
-        `RadioCult API error for event lookup: ${response.status} ${response.statusText}`
-      );
-      throw new Error(`RadioCult API error: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-
-    if (!data || data.success === false) {
-      console.error('Failed to fetch event by slug:', data.error || 'Unknown error');
-      throw new Error(`Failed to fetch event: ${data.error || 'Unknown error'}`);
-    }
-
-    const event = data.event;
-
-    if (!event) {
-      console.error('No event data in response:', data);
-      return null;
-    }
-
-    dataCache.set(cacheKey, {
-      data: event,
-      timestamp: Date.now(),
-    });
-
-    return event;
-  } catch (error) {
-    console.error(`Error fetching event by slug (${slug}):`, error);
-
-    try {
-      const now = new Date();
-      const futureDate = new Date(now);
-      futureDate.setDate(futureDate.getDate() + 30);
-
-      const { events } = await getEvents({
-        startDate: now.toISOString(),
-        endDate: futureDate.toISOString(),
-        limit: 100, // High limit to ensure we get all relevant events
-      });
-
-      const event = (events || []).find(e => e && e.slug === slug);
-
-      if (!event) {
-        console.log(`No event found with slug "${slug}" in schedule`);
-        return null;
-      }
-
-      return event;
-    } catch (fallbackError) {
-      console.error(
-        `Fallback method for finding event by slug (${slug}) also failed:`,
-        fallbackError
-      );
-      return null;
-    }
-  }
+export async function getScheduleData() {
+  const events = await getLiveScheduleEvents(
+    process.env.NEXT_PUBLIC_RADIOCULT_STATION_ID || '',
+    Math.floor(Date.now() / 86400000)
+  );
+  // Select with the request clock after the fetch, including at a handover.
+  const now = Date.now();
+  const currentEvent = events.find(event => isCurrentRadioEvent(event, now)) ?? null;
+  const [upcomingEvent = null, ...upcomingEvents] = events.filter(
+    event => Date.parse(event.startTime) > now && (!currentEvent || event.id !== currentEvent.id)
+  );
+  return { currentEvent, upcomingEvent, upcomingEvents };
 }
 
-export async function getScheduleData(): Promise<{
-  currentEvent: RadioCultEvent | null;
-  upcomingEvent: RadioCultEvent | null;
-  upcomingEvents: RadioCultEvent[];
-}> {
-  try {
-    const now = new Date();
-    const startDate = new Date(now);
-    startDate.setUTCHours(0, 0, 0, 0);
-    startDate.setUTCDate(startDate.getUTCDate() - 1); // Include programmes crossing midnight
-    const endDate = new Date(now);
-    endDate.setUTCHours(0, 0, 0, 0);
-    endDate.setUTCDate(endDate.getUTCDate() + 8); // Stable keys across visitors during the same UTC day
-
-    // Share schedule reads; choose the current event using the request clock.
-    const { getLiveScheduleEvents } = await import('./radiocult-live.server');
-    const { events = [] } = await getLiveScheduleEvents({
-      startDate: startDate.toISOString(),
-      endDate: endDate.toISOString(),
-      limit: 200, // Cover the bounded schedule window without truncating the current event
-    });
-
-    if (!events || events.length === 0) {
-      console.log('No events returned from schedule for upcoming shows');
-      return {
-        currentEvent: null,
-        upcomingEvent: null,
-        upcomingEvents: [],
-      };
-    }
-
-    const sortedEvents = [...events].sort((a, b) => {
-      return new Date(a.startTime).getTime() - new Date(b.startTime).getTime();
-    });
-
-    // Keep programme selection outside the cached schedule and respect exact boundaries.
-    const currentEvent =
-      sortedEvents.find(event => isCurrentRadioEvent(event, now.getTime())) || null;
-
-    if (process.env.NODE_ENV === 'development') {
-      console.log('[getScheduleData] Events found:', sortedEvents.length);
-      console.log('[getScheduleData] Current time:', now.toISOString());
-      if (sortedEvents.length > 0) {
-        console.log('[getScheduleData] First event:', {
-          showName: sortedEvents[0].showName,
-          startTime: sortedEvents[0].startTime,
-          endTime: sortedEvents[0].endTime,
-        });
-      }
-      console.log(
-        '[getScheduleData] Current event found:',
-        currentEvent ? currentEvent.showName : 'none'
-      );
-    }
-
-    const upcomingEvents = sortedEvents.filter(event => {
-      const startTime = new Date(event.startTime);
-      return startTime > now && (!currentEvent || event.id !== currentEvent.id);
-    });
-
-    return {
-      currentEvent,
-      upcomingEvent: upcomingEvents[0] || null,
-      upcomingEvents: upcomingEvents.slice(1),
-    };
-  } catch (error) {
-    console.error('Error getting schedule data:', error);
-    throw error;
-  }
+function normalizeTitle(title: string) {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-export async function getTags(forceRefresh = false, useSecretKey = false): Promise<RadioCultTag[]> {
-  const endpoint = `/api/station/${STATION_ID}/media/tag`;
-  const cacheKey = createCacheKey(endpoint);
-  const cached = dataCache.get(cacheKey);
-
-  if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data as RadioCultTag[];
-  }
-
+// The tagged episode list owns freshness, including previously missing links.
+export async function findMatchingShow(event: { showName?: string }) {
+  const title = normalizeTitle(event.showName || '');
+  if (!title) return null;
   try {
-    // Use publishable key by default, secret key only when explicitly requested
-    const data = await fetchFromRadioCult<{ success: boolean; tags: RadioCultTag[] }>(
-      endpoint,
-      {},
-      useSecretKey
-    );
-
-    dataCache.set(cacheKey, {
-      data: data.tags,
-      timestamp: Date.now(),
-    });
-
-    return data.tags;
-  } catch (error) {
-    console.error('Error fetching RadioCult tags:', error);
-    return [];
-  }
-}
-
-/**
- * Find a matching Cosmic episode for a RadioCult event by title
- * RadioCult slugs don't match Cosmic slugs, so we only match by title
- */
-export async function findMatchingShow(
-  event: RadioCultEvent | { slug?: string; showName?: string; title?: string }
-): Promise<RadioShowObject | null> {
-  const eventTitle =
-    'showName' in event ? event.showName : (event as { title?: string }).title || '';
-
-  if (!eventTitle) {
-    return null;
-  }
-
-  const cacheKey = createCacheKey('findMatchingShow', { title: eventTitle });
-  const cached = dataCache.get(cacheKey);
-
-  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data as RadioShowObject | null;
-  }
-
-  try {
-    const normalizedEventTitle = normalizeTitle(eventTitle);
-
-    if (!normalizedEventTitle) {
-      dataCache.set(cacheKey, { data: null, timestamp: Date.now() });
-      return null;
-    }
-
-    const response = await (
-      await import('./cosmic-public')
-    ).getPublicObjects(
-      {
-        type: 'episode',
-        status: 'published',
-      },
+    const { objects } = await getPublicObjects(
+      { type: 'episode' },
       { props: 'id,slug,title', depth: 0, sort: '-metadata.broadcast_date', limit: 50 }
     );
-
-    if (!response.objects || response.objects.length === 0) {
-      dataCache.set(cacheKey, { data: null, timestamp: Date.now() });
-      return null;
+    let partial: { slug: string; title: string } | null = null;
+    for (const show of objects) {
+      const candidate = normalizeTitle(show.title || '');
+      if (!candidate) continue;
+      if (candidate === title) return show;
+      if (!partial && (candidate.includes(title) || title.includes(candidate))) partial = show;
     }
-
-    const shows = response.objects as RadioShowObject[];
-
-    const exactMatch = shows.find(show => normalizeTitle(show.title) === normalizedEventTitle);
-    if (exactMatch) {
-      dataCache.set(cacheKey, { data: exactMatch, timestamp: Date.now() });
-      return exactMatch;
-    }
-
-    const partialMatch = shows.find(show => {
-      const normalizedShowTitle = normalizeTitle(show.title);
-      return (
-        normalizedShowTitle.includes(normalizedEventTitle) ||
-        normalizedEventTitle.includes(normalizedShowTitle)
-      );
-    });
-
-    if (partialMatch) {
-      dataCache.set(cacheKey, { data: partialMatch, timestamp: Date.now() });
-      return partialMatch;
-    }
-
-    dataCache.set(cacheKey, { data: null, timestamp: Date.now() });
-    return null;
+    return partial;
   } catch (error) {
     console.error('Error finding matching show:', error);
     return null;

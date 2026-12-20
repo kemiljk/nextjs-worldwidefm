@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import { mkdtempSync, writeFileSync, statSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -36,6 +36,8 @@ const server = spawn(
       HOME,
       TMPDIR,
       COSMIC_TEST_COUNTER: counter,
+      NEXT_PUBLIC_RADIOCULT_STATION_ID: 'test-station',
+      NEXT_PUBLIC_RADIOCULT_PUBLISHABLE_KEY: 'test-key',
       NEXT_PUBLIC_COSMIC_BUCKET_SLUG: 'fixture',
       COSMIC_READ_KEY: 'test-read',
       COSMIC_WRITE_KEY: '',
@@ -130,6 +132,79 @@ try {
   console.log(
     'search/filters passed with three cold fills, zero warm or episode-edit reads, and one read per changed filter'
   );
+
+  const search = async () => {
+    const res = await fetch('http://127.0.0.1:' + port + '/api/search?type=episodes&q=test');
+    assert.equal(res.status, 200);
+    return (await res.json()).results[0].title;
+  };
+  const firstTitle = await search();
+  const warmCount = count();
+  for (const type of ['homepage', 'posts', 'videos', 'navigation', 'schedule']) {
+    await post('revalidate', { object: { type } });
+    assert.equal(await search(), firstTitle, 'episode search after ' + type);
+  }
+  assert.equal(count(), warmCount, 'unrelated changes must not trigger a search fill');
+  await post('revalidate', { object: { type: 'genres' } });
+  assert.notEqual(await search(), firstTitle);
+  console.log(
+    'Episode search stayed warm across five unrelated edits and refreshed on a genre change'
+  );
+
+  const details = () => readFileSync(counter, 'utf8').split('D').length - 1;
+  const readPair = async () => {
+    for (const slug of ['first-show', 'second-show']) {
+      const res = await fetch('http://127.0.0.1:' + port + '/episode/' + slug);
+      assert.equal(res.status, 200);
+      assert.match(await res.text(), /Test Radio [0-9]+/);
+    }
+  };
+  await readPair();
+  assert.equal(details(), 2);
+  for (const [object, expected] of [
+    [{ type: 'episode', id: 'id-third-show', slug: 'third-show' }, 0],
+    [{ type: 'episode', id: 'id-first-show', slug: 'first-show' }, 1],
+    [{ type: 'episode', id: 'id-second-show', slug: 'renamed-show' }, 1],
+    [{ type: 'episode', slug: 'unknown-id' }, 2],
+    [{ type: 'regular-hosts' }, 2],
+  ]) {
+    const before = details();
+    await post('revalidate', { resource: 'objects', event: 'edited', data: { object } });
+    await readPair();
+    assert.equal(details() - before, expected, 'episode reads after ' + JSON.stringify(object));
+  }
+  console.log(
+    'Episode detail invalidation passed for unrelated edits, changed slugs, missing IDs, and linked hosts'
+  );
+  const published = counter + '.published';
+  const object = { type: 'episode', id: 'id-new-show', slug: 'new-show' };
+  const missing = async () => {
+    const res = await fetch('http://127.0.0.1:' + port + '/episode/new-show');
+    assert.equal(res.status, 200);
+    return (await res.text()).includes('Episode Not Found');
+  };
+  const liveLink = async () => {
+    const res = await fetch('http://127.0.0.1:' + port + '/api/live/current');
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.currentEvent?.showName, 'New Programme');
+    return data.matchingShowSlug;
+  };
+  assert.equal(await liveLink(), null);
+  const initial = details();
+  assert.equal(await missing(), true);
+  writeFileSync(published, '');
+  assert.equal(await missing(), true);
+  assert.equal(details(), initial + 1);
+  await post('revalidate', { resource: 'objects', event: 'created', data: { object } });
+  assert.equal(await missing(), false);
+  assert.equal(await liveLink(), 'new-show');
+  rmSync(published);
+  await post('revalidate', { resource: 'objects', event: 'deleted', data: { object } });
+  assert.equal(await missing(), true);
+  assert.equal(details(), initial + 3);
+  assert.equal(await liveLink(), null);
+  console.log('Both the episode page and live fallback link followed publication and deletion');
 } finally {
   if (server.exitCode === null && !server.signalCode) {
     server.kill();

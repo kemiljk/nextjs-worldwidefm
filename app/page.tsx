@@ -431,11 +431,14 @@ async function HomeContent() {
       })
     : Promise.resolve({ shows: [] });
 
-  const archivePromise = getEpisodesForShows({
-    limit: 5,
-    offset: randomOffset,
-    listenBackOnly: true,
-  });
+  const curatedArchive = homepageData?.metadata?.archive_shows || [];
+  const archivePromise = curatedArchive.length
+    ? curatedArchive
+    : getEpisodesForShows({
+        limit: 5,
+        offset: randomOffset,
+        listenBackOnly: true,
+      }).then(result => result.shows);
 
   const announcement =
     homepageData?.metadata?.display_announcement === true
@@ -460,7 +463,7 @@ async function HomeContent() {
   ]);
 
   async function loadHeroItems() {
-    if (!displayHeroItems) return [];
+    if (!displayHeroItems || !heroLayout) return [];
     const items = heroItemsRaw.filter(item => HERO_SUPPORTED_TYPES.has(item.type));
     const isEpisode = (type: string) => type === 'episode' || type === 'episodes';
     const slugs = items.filter(item => isEpisode(item.type)).map(item => item.slug);
@@ -476,7 +479,7 @@ async function HomeContent() {
   }
   const heroItemsPromise = loadHeroItems();
 
-  const [genreResults, archiveResponse, heroItems] = await Promise.all([
+  const [genreResults, archiveSource, heroItems] = await Promise.all([
     genrePromise,
     archivePromise,
     heroItemsPromise,
@@ -490,9 +493,6 @@ async function HomeContent() {
     randomShowsByGenre[genreTitle] = { ...transformed, key: transformed.slug };
   }
 
-  // Prefer the editor's hand-picked archive selection, falling back to random episodes.
-  const curatedArchive = homepageData?.metadata?.archive_shows || [];
-  const archiveSource = curatedArchive.length > 0 ? curatedArchive : archiveResponse.shows || [];
   const archiveShows = archiveSource.map(show => {
     const transformed = transformShowToViewData(show);
     return { ...transformed, key: transformed.slug };

@@ -6,8 +6,9 @@ A published read goes through the Next.js instance cache, the shared regional ca
 
 | Data | Shared cache revalidation | Hard expiry |
 | --- | ---: | ---: |
-| Navigation, social links, taxonomies, hosts, takeovers, homepage, editorial, videos, forms, and other known stable content | 24 hours | 48 hours |
-| Published episodes, including lists and search | 1 hour | 2 hours |
+| Navigation, social links, taxonomies, hosts, takeovers, homepage, editorial, videos, forms, contact information, and legal pages | 24 hours | 48 hours |
+| Episode detail with a nonblank player and a broadcast date at least seven UTC days ago | 24 hours | 48 hours |
+| Other episodes, including recent shows, missing audio, lists, and search | 1 hour | 2 hours |
 | Schedule templates | 15 minutes | 1 hour |
 | Unknown types and mixed lookups by ID | 5 minutes | 1 hour |
 
@@ -15,7 +16,14 @@ These are fallback intervals after a missed notification. Next.js can serve stal
 
 The live player still selects the current slot using the clock. It refreshes at the known handover, when the tab becomes visible, and after 15 visible minutes for unexpected changes. With no reliable end time or after an error it checks again in two minutes. The optional `NEXT_PUBLIC_LIVE_CURRENT_POLL_MS` overrides the interval. Audio playback and the metadata socket are independent.
 
-The public transport sends `status=published` and `use_cache=true`. The fetch option `cache: 'no-store'` keeps Next.js from adding a separate fetch cache. Draft previews, identity checks, and jobs that must inspect unpublished data bypass the shared public cache. A member or session webhook leaves the public catalogue alone. Expanded records share a conservative relationship tag because an edit to a linked object can change the parent response. An episode edit leaves the three depth-zero search filters warm.
+The public transport sends `status=published` and `use_cache=true`. The fetch option `cache: 'no-store'` keeps Next.js from adding a separate fetch cache. Draft previews, identity checks, and jobs that must inspect unpublished data bypass the shared public cache. A member or session webhook leaves the public catalogue alone. An episode edit leaves the three depth-zero search filters warm.
+
+## What an edit invalidates
+
+- An episode change with both an ID and a slug expires lists, schedule data, homepage data, and the affected detail. The ID covers a cached page under a previous slug. The new slug covers a cached miss before publication. When either value is absent, all episode details expire.
+- Shallow episode reads declare the linked tags their fields and filters depend on. When adding a relationship, update `episodeLinks` in the same change. Omit it to use broad relationship invalidation for unknown or deep projections.
+- A linked host or genre edit refreshes affected kinds of reads. A homepage or navigation edit leaves episode search and individual archive details warm. A manual `episodes` purge still covers both lists and details.
+- The RadioCult schedule is sorted when its shared entry is filled. The live endpoint selects the active show after the read and looks up fallback links against a tagged Cosmic list. There is no separate timer for a missing link. A tab already open still needs its next metadata refresh.
 
 ## Production webhook
 
@@ -23,7 +31,7 @@ The production bucket already has an objects webhook. Check it before adding ano
 
 1. Ensure `REVALIDATION_SECRET` is configured in the production deployment.
 2. In Cosmic, open Settings → Webhooks. The destination is `https://www.worldwidefm.net/api/revalidate`. The bare domain redirects to www and can lose the authorization header.
-3. Select created, edited, and deleted events. Leave object types unrestricted to cover relationships. Include `type` and `slug` if restricting payload properties.
+3. Select created, edited, and deleted events. Leave object types unrestricted to cover relationships. Include `id`, `type`, and `slug` if restricting payload properties.
 4. Set the `Authorization` header to `Bearer <REVALIDATION_SECRET>`. Keep the secret out of URLs.
 5. For an approved edit, check for a successful POST in Vercel and verify both the edited page and any linked page. Use test content in a preview environment for creation and deletion checks. An HTTP 200 alone does not establish which object changed or what the CDN returned.
 
@@ -31,8 +39,8 @@ The production bucket already has an objects webhook. Check it before adding ano
 
 ## Verification and costs
 
-After a production build, run `bun run test:cosmic-cache`. This starts one local Next.js server with intercepted Cosmic requests. It verifies concurrent fills, warm reads, account events, changes to episode data, and targeted filter invalidation. It does not exercise cross-region propagation or vendor billing.
+After a production build, run `bun run test:cosmic-cache`. This starts one local Next.js server with intercepted Cosmic requests. It verifies concurrent fills, warm reads, account events, targeted filter invalidation, renames, and the episode page and live link across creation and deletion. It does not exercise cross-region propagation or vendor billing.
 
-Compare equal traffic windows using the structured `cosmic.read` events grouped by operation, fingerprint, status, and attempt. Each event is an outbound attempt on the public transport. It does not cover jobs or member SDK calls, and does not tell you whether Cosmic billed a cached read. Check Cosmic usage and Vercel Runtime Cache units alongside these counts before adding another provider.
+Compare equal traffic windows using the structured `cosmic.read` events grouped by operation, fingerprint, status, and attempt. Each event is an outbound attempt on the public transport. The `cdn` field records a hit if any hop in the Cosmic X-Cache header reports HIT, a miss for MISS alone, and unknown otherwise. It does not cover jobs or member SDK calls, and does not tell you whether Cosmic billed a cached read. Check Cosmic usage and Vercel Runtime Cache units alongside these counts before adding another provider.
 
 [Cosmic webhooks](https://www.cosmicjs.com/docs/api/webhooks) · [Cosmic object reads](https://www.cosmicjs.com/docs/api/objects) · [Cosmic pricing](https://www.cosmicjs.com/pricing) · [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache)

@@ -47,7 +47,8 @@ async function handleRevalidation(request: NextRequest) {
       if (objectType.length > 100 || (slug && slug.length > 150)) {
         return NextResponse.json({ message: 'Invalid content identity' }, { status: 400 });
       }
-      revalidatedItems.push(...revalidateContent(objectType, slug).map(t => `tag:${t}`));
+      const id = typeof payload.id === 'string' ? payload.id : undefined;
+      revalidatedItems.push(...revalidateContent(objectType, slug, id).map(t => `tag:${t}`));
     }
 
     if (tag || body.tag) {

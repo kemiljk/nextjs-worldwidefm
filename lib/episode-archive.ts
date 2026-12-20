@@ -11,8 +11,8 @@ export type EpisodeArchiveUpdates = {
   regular_hosts?: string[];
 };
 
-export function revalidateEpisodeCaches(slug?: string) {
-  revalidateContent('episode', slug);
+export function revalidateEpisodeCaches(slug?: string, id?: string) {
+  revalidateContent('episode', slug, id);
   if (slug) {
     revalidatePath(`/episode/${slug}`);
   }
@@ -31,7 +31,7 @@ export async function updateEpisodeArchive(
     metadata: updates,
   });
 
-  revalidateEpisodeCaches(slug);
+  revalidateEpisodeCaches(slug, id);
 }
 
 /**

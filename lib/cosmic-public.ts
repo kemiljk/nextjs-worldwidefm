@@ -2,9 +2,18 @@ import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import { createHash } from 'node:crypto';
 import { getCosmicReadKey } from './cosmic-server-env';
-import { contentLifetime, contentTags, isAccountType } from './content-cache-policy';
+import {
+  contentLifetime,
+  contentTags,
+  episodeReadTags,
+  type EpisodeLinkTag,
+  isArchivedEpisode,
+  isAccountType,
+} from './content-cache-policy';
 
 export interface PublicReadOptions {
+  /** Complete dependencies for an explicit, shallow episode projection only. */
+  episodeLinks?: readonly EpisodeLinkTag[];
   props?: string;
   depth?: number;
   limit?: number;
@@ -47,7 +56,7 @@ async function fetchObjects(bucket: string, queryJson: string, optionsJson: stri
   const readKey = getCosmicReadKey();
   if (!bucket || !readKey) throw new Error('Cosmic public read configuration is missing');
   const query = JSON.parse(queryJson);
-  const options = JSON.parse(optionsJson);
+  const { episodeLinks: _links, ...options } = JSON.parse(optionsJson);
 
   const url = new URL(`https://api.cosmicjs.com/v3/buckets/${encodeURIComponent(bucket)}/objects`);
   url.searchParams.set('read_key', readKey);
@@ -61,7 +70,7 @@ async function fetchObjects(bucket: string, queryJson: string, optionsJson: stri
   }
   const operation = typeof query.type === 'string' ? query.type : 'object';
   const fingerprint = createHash('sha256')
-    .update(queryJson + optionsJson)
+    .update(queryJson + JSON.stringify(options))
     .digest('hex')
     .slice(0, 12);
   // This function runs only on cache fills. Never log the URL, keys or content.
@@ -69,9 +78,13 @@ async function fetchObjects(bucket: string, queryJson: string, optionsJson: stri
     const start = performance.now();
     let status = 0;
     let bytes = 0;
+    let cdn = 'unknown';
     try {
       const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
       status = response.status;
+      const cache = response.headers.get('x-cache') || '';
+      if (/\bHIT\b/i.test(cache)) cdn = 'hit';
+      else if (/\bMISS\b/i.test(cache)) cdn = 'miss';
       const text = await response.text();
       bytes = Buffer.byteLength(text);
       if (status === 404) {
@@ -103,6 +116,7 @@ async function fetchObjects(bucket: string, queryJson: string, optionsJson: stri
           event: 'cosmic.read',
           operation,
           fingerprint,
+          cdn,
           status,
           bytes,
           durationMs: Math.round(performance.now() - start),
@@ -117,10 +131,7 @@ async function fetchObjects(bucket: string, queryJson: string, optionsJson: stri
 // Collapse overlapping cold fills within one server process. Next owns all
 // settled results and tag expiry. Failed requests leave no local entry.
 const pending = new Map<string, ReturnType<typeof fetchObjects>>();
-async function readCached(bucket: string, queryJson: string, optionsJson: string) {
-  'use cache: remote';
-  cacheLife(contentLifetime(tagRead(queryJson, optionsJson)));
-  // Failures must throw so refreshes cannot replace healthy content with an empty value.
+async function fill(bucket: string, queryJson: string, optionsJson: string) {
   const key = JSON.stringify([bucket, queryJson, optionsJson]);
   const existing = pending.get(key);
   if (existing) return existing;
@@ -133,22 +144,44 @@ async function readCached(bucket: string, queryJson: string, optionsJson: string
   }
 }
 
-function tagRead(queryJson: string, optionsJson: string): string {
+type PublishedResult = Awaited<ReturnType<typeof fetchObjects>>;
+
+function tagRead(queryJson: string, optionsJson: string, result: PublishedResult) {
   const query = JSON.parse(queryJson);
-  cacheTag(...contentTags(query.type || 'object', query.slug));
-  if ((JSON.parse(optionsJson).depth ?? 1) > 0) cacheTag('content-relationships');
-  return query.type;
+  const type = query.type || 'object';
+  const slug = typeof query.slug === 'string' ? query.slug : undefined;
+  const { depth, episodeLinks } = JSON.parse(optionsJson) as PublicReadOptions;
+  const item = result.objects[0];
+  const hasId = typeof item?.id === 'string' && item.id.length > 0 && item.id.length <= 100;
+  if (type === 'episode' && (depth === 0 || (depth === 1 && episodeLinks))) {
+    // Without an ID a rename cannot be tracked. Keep such responses on the
+    // list tags so that every episode change evicts them.
+    const detail = slug && (!item || hasId) ? slug : undefined;
+    cacheTag(...episodeReadTags(episodeLinks ?? [], detail, item?.id));
+    return contentLifetime(type, !!detail && isArchivedEpisode(item?.metadata, Date.now()));
+  }
+  cacheTag(...contentTags(type, slug));
+  if ((depth ?? 1) > 0) cacheTag('content-relationships');
+  return contentLifetime(type);
+}
+
+async function readCached(bucket: string, queryJson: string, optionsJson: string) {
+  'use cache: remote';
+  const result = await fill(bucket, queryJson, optionsJson);
+  cacheLife(tagRead(queryJson, optionsJson, result));
+  return result;
 }
 
 // Hot requests can hit the instance's bounded Next cache before a metered
 // remote lookup. Apply the same tags to both tiers, including negative hits.
 async function readLocal(bucket: string, queryJson: string, optionsJson: string) {
   'use cache';
-  const type = tagRead(queryJson, optionsJson);
+  const result = await readCached(bucket, queryJson, optionsJson);
+  const policy = tagRead(queryJson, optionsJson, result);
   // Check the shared tier less often for daily content. Webhooks expire both.
-  const daily = contentLifetime(type).revalidate >= 86400;
+  const daily = policy.revalidate >= 86400;
   cacheLife({ stale: 30, revalidate: daily ? 300 : 60, expire: 600 });
-  return readCached(bucket, queryJson, optionsJson);
+  return result;
 }
 
 export async function getPublicObjects(

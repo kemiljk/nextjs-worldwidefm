@@ -59,6 +59,8 @@ export async function getSearchPage(params: SearchPageParams, yesterday: string)
         : '-created_at';
   const response = await getPublicObjects(buildSearchPageQuery(params, yesterday), {
     props: SEARCH_RESULT_PROPS,
+    episodeLinks:
+      params.type === 'episodes' ? ['genres', 'categories', 'hosts', 'locations'] : undefined,
     limit: params.limit,
     depth: 1,
     ...(params.after ? { after: params.after } : { skip: params.offset }),

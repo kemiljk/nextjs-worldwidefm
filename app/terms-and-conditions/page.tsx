@@ -11,9 +11,10 @@ async function getTermsAndConditionsContent() {
   try {
     const response = await getPublicObject(
       {
+        type: 'terms',
         id: '68b2caf1dea361e2db6caf84',
       },
-      { props: 'slug,title,metadata,type' }
+      { props: 'slug,title,metadata,type', depth: 0 }
     );
 
     return response?.object || null;
