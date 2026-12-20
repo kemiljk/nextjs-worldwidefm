@@ -3,13 +3,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import type { UkWeekday } from '@/lib/date-utils';
-import {
-  getUKTimezoneAbbreviation,
-  parseDurationToMinutes,
-  parseLondonDateTime,
-} from '@/lib/date-utils';
+import { getUKTimezoneAbbreviation } from '@/lib/date-utils';
 import type { ScheduleShow, ScheduleDayMap } from '@/lib/types/schedule';
-import { getVisibleScheduleDays } from '@/lib/schedule-days';
+import { formatScheduleRange, getVisibleScheduleDays } from '@/lib/schedule-days';
 import { createScheduleReminderKey } from '@/lib/schedule-reminders';
 import { ScheduleReminderButton } from './schedule-reminder-button';
 
@@ -32,7 +28,9 @@ export default function ScheduleDisplay({
   savedReminderKeys = [],
 }: ScheduleDisplayProps) {
   const [userTimezone, setUserTimezone] = useState<string>('Europe/London');
-  const [userTimezoneAbbr, setUserTimezoneAbbr] = useState<string>(getUKTimezoneAbbreviation());
+  const [userTimezoneAbbr, setUserTimezoneAbbr] = useState<string>(() =>
+    getUKTimezoneAbbreviation()
+  );
   const savedReminderKeySet = useMemo(() => new Set(savedReminderKeys), [savedReminderKeys]);
 
   useEffect(() => {
@@ -51,46 +49,16 @@ export default function ScheduleDisplay({
     }
   }, []);
 
-  const formatInUserTimezone = (date: Date) => {
-    const formatter = new Intl.DateTimeFormat('en-GB', {
-      timeZone: userTimezone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    return formatter.format(date);
-  };
-
-  const getDayIso = (day: string): string | undefined => {
-    return dayDates?.[day as UkWeekday];
-  };
-
-  const buildDateFromDay = (day: string, time: string): Date | null => {
-    const dayIso = getDayIso(day);
-    if (!dayIso) return null;
-
-    try {
-      const date = parseLondonDateTime(dayIso, time);
-      if (!date || isNaN(date.getTime())) {
-        return null;
-      }
-      return date;
-    } catch (error) {
-      console.error('Error creating schedule date', error);
-      return null;
-    }
-  };
-
-  const convertTime = (time: string, day: string) => {
-    const date = buildDateFromDay(day, time);
-    if (!date) return time;
-    try {
-      return formatInUserTimezone(date);
-    } catch (error) {
-      console.error('Error converting time:', error);
-      return time;
-    }
-  };
+  const clock = useMemo(
+    () =>
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: userTimezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }),
+    [userTimezone]
+  );
 
   const showsByDay = scheduleItems.reduce(
     (acc, show) => {
@@ -153,20 +121,10 @@ export default function ScheduleDisplay({
       <div className='space-y-0 px-5'>
         {visibleDays.map(day => {
           const dayShows = showsByDay[day] || [];
-          const dayIso = getDayIso(day);
+          const dayIso = dayDates[day];
           if (!dayIso) return null;
 
-          const targetDate = new Date(`${dayIso}T00:00:00Z`);
-          const dayAbbr = day.substring(0, 3).toUpperCase();
-          const dayNum = targetDate.toLocaleDateString('en-GB', {
-            day: '2-digit',
-            timeZone: 'Europe/London',
-          });
-          const monthNum = targetDate.toLocaleDateString('en-GB', {
-            month: '2-digit',
-            timeZone: 'Europe/London',
-          });
-          const dayHeader = `${dayAbbr} ${dayNum}.${monthNum}`;
+          const dayHeader = `${day.slice(0, 3).toUpperCase()} ${dayIso.slice(8, 10)}.${dayIso.slice(5, 7)}`;
 
           return (
             <div key={day}>
@@ -188,18 +146,12 @@ export default function ScheduleDisplay({
               ) : (
                 <div className='divide-y divide-gray-200 dark:divide-gray-700'>
                   {dayShows.map(show => {
-                    const startTime = convertTime(show.show_time, show.show_day);
-                    const durationMinutes = parseDurationToMinutes(show.duration);
-                    const startDate = buildDateFromDay(show.show_day, show.show_time);
-                    let endTime = startTime;
-
-                    if (startDate) {
-                      const endDate = new Date(startDate);
-                      endDate.setUTCMinutes(endDate.getUTCMinutes() + durationMinutes);
-                      endTime = formatInUserTimezone(endDate);
-                    }
-
-                    const timeRange = `${startTime}-${endTime}`;
+                    const timeRange = formatScheduleRange(
+                      dayIso,
+                      show.show_time,
+                      show.duration,
+                      clock
+                    );
 
                     const content = (
                       <div className='flex items-start'>

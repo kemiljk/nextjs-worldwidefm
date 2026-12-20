@@ -1,7 +1,7 @@
 import 'server-only';
 import { createBucketClient } from '@cosmicjs/sdk';
 import { getCosmicReadKey } from './cosmic-server-env';
-import { CosmicResponse, RadioShowObject, CategoryObject, PostObject } from './cosmic-config';
+import { CosmicResponse, RadioShowObject, PostObject } from './cosmic-config';
 import { extractDatePart } from './date-utils';
 
 const cosmic = createBucketClient({
@@ -229,44 +229,6 @@ export async function getRadioShowBySlug(slug: string): Promise<CosmicResponse<R
   }
 }
 
-export async function getCategories(): Promise<CosmicResponse<CategoryObject>> {
-  try {
-    const response = await cosmic.objects
-      .find({ type: 'categories' })
-      .props('id,slug,title,metadata,type')
-      .depth(1);
-    return response;
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        name: error.name,
-      });
-    }
-    throw error;
-  }
-}
-
-export async function getCategoryBySlug(slug: string): Promise<CosmicResponse<CategoryObject>> {
-  try {
-    const response = await cosmic.objects
-      .find({ type: 'categories', slug })
-      .props('id,slug,title,metadata,type')
-      .depth(1);
-    return response;
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        name: error.name,
-      });
-    }
-    throw error;
-  }
-}
-
 interface ScheduleShow {
   show_key: string;
   show_time: string;
@@ -295,46 +257,7 @@ interface Schedule {
   };
 }
 
-export async function getSchedule(): Promise<CosmicResponse<Schedule> | null> {
-  try {
-    const response = await cosmic.objects
-      .findOne({
-        type: 'schedule',
-        slug: 'schedule',
-      })
-      .props('id,title,slug,metadata');
-
-    return response;
-  } catch (error) {
-    console.error('Error fetching schedule:', error);
-    return null;
-  }
-}
-
 export { transformShowToViewData } from './transform-show-to-view-data';
-
-export async function getNavigation(slug: string = 'navigation'): Promise<unknown> {
-  try {
-    const response = await cosmic.objects
-      .findOne({
-        type: 'navigation',
-        slug,
-      })
-      .props('id,slug,title,metadata')
-      .depth(1);
-
-    return response;
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        name: error.name,
-      });
-    }
-    throw error;
-  }
-}
 
 export async function getEditorialHomepage(): Promise<unknown> {
   try {
@@ -444,37 +367,6 @@ export async function getHosts(
   } catch (error) {
     console.error('Error fetching hosts:', error);
     throw error;
-  }
-}
-
-export async function getHostBySlug(slug: string): Promise<CosmicResponse<unknown>> {
-  try {
-    const response = await cosmic.objects
-      .findOne({ type: 'regular-hosts', slug })
-      .props('id,slug,title,content,metadata')
-      .depth(1);
-    return response;
-  } catch (error) {
-    console.error(`Error fetching host by slug ${slug}:`, error);
-    throw error;
-  }
-}
-
-export async function getHostByName(name: string): Promise<unknown | null> {
-  try {
-    const response = await cosmic.objects
-      .find({
-        type: 'regular-hosts',
-        title: { $regex: name, $options: 'i' },
-      })
-      .props('id,slug,title,content,metadata')
-      .limit(1)
-      .depth(1);
-
-    return response.objects?.[0] || null;
-  } catch (error) {
-    console.error(`Error fetching host by name ${name}:`, error);
-    return null;
   }
 }
 

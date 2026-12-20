@@ -62,38 +62,6 @@ export function isRetryableUploadError(error: unknown, status?: number): boolean
   return false;
 }
 
-export async function fetchWithRetry(
-  input: RequestInfo | URL,
-  options: FetchWithTimeoutOptions = {}
-): Promise<Response> {
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt <= UPLOAD_MAX_RETRIES; attempt += 1) {
-    try {
-      const response = await fetchWithTimeout(input, options);
-      if (
-        !response.ok &&
-        isRetryableUploadError(undefined, response.status) &&
-        attempt < UPLOAD_MAX_RETRIES
-      ) {
-        await delay(UPLOAD_RETRY_DELAY_MS);
-        continue;
-      }
-
-      return response;
-    } catch (error) {
-      lastError = error;
-      if (!isRetryableUploadError(error) || attempt >= UPLOAD_MAX_RETRIES) {
-        throw error;
-      }
-
-      await delay(UPLOAD_RETRY_DELAY_MS);
-    }
-  }
-
-  throw lastError instanceof Error ? lastError : new Error('Upload request failed');
-}
-
 function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }

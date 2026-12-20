@@ -10,7 +10,9 @@ function toLines(text: string): string[] {
 }
 
 export function tracklistTextToHtml(text: string): string {
-  return toLines(text.replace(/\r\n?/g, '\n')).join('<br />');
+  return toLines(text.replace(/\r\n?/g, '\n'))
+    .map(line => line.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'))
+    .join('<br />');
 }
 
 export function tracklistHtmlToText(html: string): string {

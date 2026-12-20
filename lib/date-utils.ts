@@ -32,32 +32,13 @@ function getLondonWallClockParts(ms: number): {
   };
 }
 
-function londonWallClockMatches(
-  p: ReturnType<typeof getLondonWallClockParts>,
-  y: number,
-  mo: number,
-  d: number,
-  h: number,
-  mi: number,
-  s: number
-): boolean {
-  return (
-    p.year === y &&
-    p.month === mo &&
-    p.day === d &&
-    p.hour === h &&
-    p.minute === mi &&
-    p.second === s
-  );
+/** London civil time encoded as UTC fields, for comparing wall clocks only. */
+function londonWallTime(ms: number): number {
+  const { year, month, day, hour, minute, second } = getLondonWallClockParts(ms);
+  return Date.UTC(year, month - 1, day, hour, minute, second);
 }
 
-/**
- * Interpret YYYY-MM-DD and HH:MM as Europe/London wall-clock time and return the UTC instant.
- * Uses Intl (IANA tzdata) so GMT/BST changes are automatic.
- *
- * Implementation: a few ms-correction iterations (typically 2–4) instead of scanning every
- * second, so static generation with hundreds of pages stays fast.
- */
+/** Return the London instant, preferring the later occurrence in an autumn fold. */
 export function parseLondonDateTime(dateStr: string, timeStr: string): Date | null {
   const trimmedDate = dateStr.trim();
   const trimmedTime = timeStr.trim();
@@ -76,29 +57,18 @@ export function parseLondonDateTime(dateStr: string, timeStr: string): Date | nu
   if (![y, mo, d, h, mi, s].every(n => Number.isFinite(n))) return null;
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 59) return null;
 
-  let utcMs = Date.UTC(y, mo - 1, d, h, mi, s);
+  const wall = Date.UTC(y, mo - 1, d, h, mi, s);
+  // Date.UTC normalises non-existent dates (and treats years 00–99 as 1900–1999).
+  if (y < 100 || new Date(wall).getUTCDate() !== d) return null;
 
-  for (let i = 0; i < 24; i++) {
-    const p = getLondonWallClockParts(utcMs);
-    if (londonWallClockMatches(p, y, mo, d, h, mi, s)) {
-      return new Date(utcMs);
-    }
-    const want = Date.UTC(y, mo - 1, d, h, mi, s);
-    const got = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-    const nextMs = utcMs + (want - got);
-    if (nextMs === utcMs) break;
-    utcMs = nextMs;
+  // First try GMT, then correct by the observed IANA offset. At a spring gap
+  // the guesses alternate across the transition and neither round-trips.
+  let candidate = wall;
+  for (let i = 0; i < 3; i++) {
+    const actual = londonWallTime(candidate);
+    if (actual === wall) return new Date(candidate);
+    candidate += wall - actual;
   }
-
-  const anchor = utcMs;
-  for (let deltaMin = -24 * 60; deltaMin <= 24 * 60; deltaMin++) {
-    const t = anchor + deltaMin * 60_000;
-    const p = getLondonWallClockParts(t);
-    if (londonWallClockMatches(p, y, mo, d, h, mi, s)) {
-      return new Date(t);
-    }
-  }
-
   return null;
 }
 
@@ -229,17 +199,17 @@ export function getUKTimezoneAbbreviation(date: Date = new Date()): string {
   return hour === date.getUTCHours() ? '[GMT]' : '[BST]';
 }
 
-/**
- * Format a London-local broadcast instant for display (24h + [GMT]/[BST]).
- */
+const broadcastClock = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: LONDON_TZ,
+  hour12: false,
+});
+
 export function formatLondonBroadcastTime(date: Date): string {
-  const time = date.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: LONDON_TZ,
-    hour12: false,
-  });
-  return `${time} ${getUKTimezoneAbbreviation(date)}`;
+  if (!Number.isFinite(date.getTime())) return 'Invalid Date [GMT]';
+  const time = broadcastClock.format(date);
+  return time + (Number(time.slice(0, 2)) === date.getUTCHours() ? ' [GMT]' : ' [BST]');
 }
 
 export type UkWeekday =
@@ -260,35 +230,6 @@ export interface UkWeekInfo {
   dayDates: Record<UkWeekday, string>;
 }
 
-/**
- * Create a Date instance that represents the provided timestamp in the supplied timezone.
- */
-function getDateInTimeZone(date: Date, timeZone: string): Date {
-  const formatter = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
-
-  const parts = formatter.formatToParts(date);
-  const getPart = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find(part => part.type === type)?.value ?? '0');
-
-  const year = getPart('year');
-  const month = getPart('month');
-  const day = getPart('day');
-  const hour = getPart('hour');
-  const minute = getPart('minute');
-  const second = getPart('second');
-
-  return new Date(Date.UTC(year, month - 1, day, hour, minute, second, 0));
-}
-
 function startOfUkWeek(date: Date): Date {
   const current = new Date(date);
   const day = current.getUTCDay(); // 0 (Sun) - 6 (Sat)
@@ -307,7 +248,7 @@ export function getCurrentUkWeek(
   referenceDate: Date = new Date(),
   advanceOnWeekend = true
 ): UkWeekInfo {
-  const londonDate = getDateInTimeZone(referenceDate, 'Europe/London');
+  const londonDate = new Date(londonWallTime(referenceDate.getTime()));
 
   // If it's Saturday (6) or Sunday (0), move the reference to next week
   // so we show the upcoming schedule instead of the one that just finished.
@@ -342,7 +283,7 @@ export interface UkRollingWeekInfo extends UkWeekInfo {
  * template maps onto the window without gaps or duplicates.
  */
 export function getRollingUkWeek(referenceDate: Date = new Date()): UkRollingWeekInfo {
-  const today = getDateInTimeZone(referenceDate, 'Europe/London');
+  const today = new Date(londonWallTime(referenceDate.getTime()));
   today.setUTCHours(0, 0, 0, 0);
 
   const dayDates = {} as Record<UkWeekday, string>;

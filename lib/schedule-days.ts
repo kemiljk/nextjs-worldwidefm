@@ -1,4 +1,4 @@
-import { UK_WEEK_DAYS, type UkWeekday } from './date-utils';
+import { parseLondonDateTime, UK_WEEK_DAYS, type UkWeekday } from './date-utils';
 import type { ScheduleShow } from './types/schedule';
 
 export const DEFAULT_PLACEHOLDER_MINUTES = 60;
@@ -50,6 +50,11 @@ export function getScheduleEventId(
   return episodeId ? `episode-${episodeId}-${date}-${time}` : `schedule-${date}-${time}-${title}`;
 }
 
+// Cosmic accepts both H:mm and HH:mm. A leading zero cannot create another slot.
+function slotKey(item: ScheduleShow) {
+  return item.date + '-' + item.show_time.trim().padStart(5, '0');
+}
+
 export function mergeScheduleItems(
   manualOverrides: ScheduleShow[],
   automaticEpisodes: ScheduleShow[]
@@ -63,9 +68,7 @@ export function mergeScheduleItems(
     item => item.name !== 'Untitled' && item.isPlaceholder
   );
   const manuallyScheduledShows = new Set(lockingOverrides.map(item => item.show_key));
-  const occupiedManualSlots = new Set(
-    lockingOverrides.map(item => `${item.date}-${item.show_time}`)
-  );
+  const occupiedManualSlots = new Set(lockingOverrides.map(slotKey));
 
   for (const item of lockingOverrides) {
     itemsBySlot.set(item.event_id || item.show_key, item);
@@ -73,23 +76,23 @@ export function mergeScheduleItems(
 
   const automaticBySlot = new Map<string, ScheduleShow>();
   for (const item of automaticEpisodes) {
-    const slotKey = `${item.date}-${item.show_time}`;
+    const slot = slotKey(item);
     if (
       item.name === 'Untitled' ||
       manuallyScheduledShows.has(item.show_key) ||
-      occupiedManualSlots.has(slotKey)
+      occupiedManualSlots.has(slot)
     ) {
       continue;
     }
 
-    const current = automaticBySlot.get(slotKey);
+    const current = automaticBySlot.get(slot);
     const itemModifiedAt = Date.parse(item.modified_time || item.created_time);
     const currentModifiedAt = current
       ? Date.parse(current.modified_time || current.created_time)
       : Number.NEGATIVE_INFINITY;
 
     if (!current || itemModifiedAt > currentModifiedAt) {
-      automaticBySlot.set(slotKey, item);
+      automaticBySlot.set(slot, item);
     }
   }
 
@@ -105,4 +108,16 @@ export function mergeScheduleItems(
   }
 
   return Array.from(itemsBySlot.values());
+}
+
+/** Service durations have already been converted from CMS hours to minutes. */
+export function formatScheduleRange(
+  date: string,
+  time: string,
+  minutes: number,
+  clock: Intl.DateTimeFormat
+): string {
+  const start = parseLondonDateTime(date, time);
+  if (!start) return `${time}-${time}`;
+  return `${clock.format(start)}-${clock.format(start.getTime() + minutes * 60_000)}`;
 }

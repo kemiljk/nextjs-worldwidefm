@@ -35,9 +35,6 @@ A global music radio platform founded by Gilles Peterson, connecting people thro
 
    # RadioCult API (for live player)
    NEXT_PUBLIC_RADIOCULT_API_URL=https://api.radiocult.fm
-
-   # Optional: OpenAI for AI features
-   OPENAI_API_KEY=your-openai-key
    ```
 
 4. **Start the development server**
@@ -225,9 +222,7 @@ The project uses Cosmic CMS for content management:
 
 ### Search Implementation
 
-- **Fuse.js**: Fuzzy search for episodes and content
-- **Real-time Results**: Instant search suggestions
-- **Multi-field Search**: Search across titles, descriptions, genres
+- Search titles in Cosmic with accent-insensitive matching and paginated results.
 
 ### Filtering System
 
@@ -284,7 +279,6 @@ NEXT_PUBLIC_RADIOCULT_API_URL=https://api.radiocult.fm
 - **Tailwind CSS v4**: Utility-first CSS framework
 - **Radix UI**: Accessible component primitives
 - **Cosmic CMS**: Headless content management
-- **Fuse.js**: Fuzzy search library
 - **React Hook Form**: Form handling
 - **Zod**: Schema validation
 

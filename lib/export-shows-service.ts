@@ -1,6 +1,4 @@
-import { createBucketClient } from '@cosmicjs/sdk';
 import { cosmic } from './cosmic-config';
-import { getCosmicReadKey } from './cosmic-server-env';
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') || 'https://worldwidefm.net';
 const BATCH_SIZE = 100;
@@ -256,19 +254,4 @@ export async function listShows(options: ExportShowsOptions): Promise<ShowListIt
       episodeUrl: episode.slug ? `${SITE_URL}/episode/${episode.slug}` : '',
     }))
     .reverse();
-}
-
-export function getCosmicClientForScript() {
-  const bucketSlug = process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG;
-  const readKey = getCosmicReadKey();
-
-  if (!bucketSlug || !readKey) {
-    throw new Error('Missing NEXT_PUBLIC_COSMIC_BUCKET_SLUG or COSMIC_READ_KEY in .env.local');
-  }
-
-  return createBucketClient({
-    bucketSlug,
-    readKey,
-    writeKey: process.env.COSMIC_WRITE_KEY,
-  });
 }

@@ -125,7 +125,7 @@ export const INVARIANTS: Invariant[] = [
   },
 ];
 
-const BASE_INPUT = {
+export const BASE_INPUT = {
   blobUrl: 'https://blob.vercel-storage.com/media/master.mp3',
   mediaFileName: 'master.mp3',
   episodeId: 'episode-1',

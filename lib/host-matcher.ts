@@ -82,56 +82,6 @@ async function getHosts() {
   }
 }
 
-/**
- * Find the best matching host slug for a given display name
- * @param displayName - The host display name (e.g., "Pedro Montenegro")
- * @param threshold - Minimum similarity threshold (0-1, default 0.6)
- * @returns The best matching slug or null if no good match found
- */
-export async function findHostSlug(displayName: string, threshold = 0.6): Promise<string | null> {
-  if (!displayName?.trim()) return null;
-
-  const hosts = await getHosts();
-  if (!hosts || !hosts.length) return null;
-
-  const targetSlug = nameToSlug(displayName);
-  const matches: HostMatch[] = [];
-
-  for (const host of hosts) {
-    const slugSimilarity = stringSimilarity(targetSlug, host.slug);
-
-    const titleSlug = nameToSlug(host.title);
-    const titleSimilarity = stringSimilarity(targetSlug, titleSlug);
-
-    const nameSimilarity = stringSimilarity(displayName.toLowerCase(), host.title.toLowerCase());
-
-    const similarity = Math.max(slugSimilarity, titleSimilarity, nameSimilarity);
-
-    if (similarity >= threshold) {
-      matches.push({
-        slug: host.slug,
-        title: host.title,
-        similarity,
-      });
-    }
-  }
-
-  matches.sort((a, b) => b.similarity - a.similarity);
-
-  const bestMatch = matches[0];
-  if (bestMatch) {
-    console.log(
-      `🔍 Host matcher: "${displayName}" → "${bestMatch.slug}" (${(bestMatch.similarity * 100).toFixed(1)}% match)`
-    );
-    return bestMatch.slug;
-  }
-
-  console.log(
-    `❌ Host matcher: No good match found for "${displayName}" (tried slug: "${targetSlug}")`
-  );
-  return null;
-}
-
 export function displayNameToSlug(displayName: string): string {
   return nameToSlug(displayName);
 }

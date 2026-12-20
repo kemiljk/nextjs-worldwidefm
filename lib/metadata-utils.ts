@@ -139,41 +139,6 @@ export function generateShowsMetadata(): Metadata {
   });
 }
 
-export function generateEpisodesMetadata(): Metadata {
-  return generateBaseMetadata({
-    title: 'Episodes - Worldwide FM',
-    description:
-      'Listen to the latest episodes from Worldwide FM shows. Discover new music, exclusive content, and archived broadcasts.',
-    keywords: ['episodes', 'radio episodes', 'archived shows', 'music content', 'worldwide fm'],
-  });
-}
-
-export function generateEditorialMetadata(cosmicData?: any): Metadata {
-  const baseConfig: BaseMetadataConfig = {
-    title: cosmicData?.metadata?.seo?.title || 'Editorial - Worldwide FM',
-    description:
-      cosmicData?.metadata?.seo?.description ||
-      'Read articles, interviews, and features about independent music, artists, and the music industry from Worldwide FM.',
-    keywords: [
-      'editorial',
-      'articles',
-      'interviews',
-      'music features',
-      'music journalism',
-      'worldwide fm',
-    ],
-    ogTitle: cosmicData?.metadata?.seo?.og_title,
-    ogDescription: cosmicData?.metadata?.seo?.og_description,
-    ogImage: cosmicData?.metadata?.seo?.og_image?.imgix_url,
-  };
-
-  if (!baseConfig.ogImage && cosmicData?.metadata?.hero_image?.imgix_url) {
-    baseConfig.image = cosmicData.metadata.hero_image.imgix_url;
-  }
-
-  return generateBaseMetadata(baseConfig);
-}
-
 export function generateVideosMetadata(): Metadata {
   return generateBaseMetadata({
     title: 'Videos - Worldwide FM',
@@ -189,33 +154,6 @@ export function generateScheduleMetadata(): Metadata {
     description:
       'View the weekly schedule of shows, special events, and live broadcasts on Worldwide FM.',
     keywords: ['schedule', 'radio schedule', 'show times', 'live broadcasts', 'worldwide fm'],
-  });
-}
-
-export function generateHostsMetadata(): Metadata {
-  return generateBaseMetadata({
-    title: 'Hosts - Worldwide FM',
-    description:
-      'Meet the talented hosts, DJs, and presenters who bring you the best independent music on Worldwide FM.',
-    keywords: ['hosts', 'djs', 'presenters', 'radio personalities', 'worldwide fm'],
-  });
-}
-
-export function generateTakeoversMetadata(): Metadata {
-  return generateBaseMetadata({
-    title: 'Takeovers - Worldwide FM',
-    description:
-      'Experience special takeovers and guest programming featuring curated music selections from artists and DJs.',
-    keywords: ['takeovers', 'guest programming', 'curated music', 'special shows', 'worldwide fm'],
-  });
-}
-
-export function generateEventsMetadata(): Metadata {
-  return generateBaseMetadata({
-    title: 'Events - Worldwide FM',
-    description:
-      'Stay updated on live events, concerts, and special performances featuring artists from the Worldwide FM community.',
-    keywords: ['events', 'concerts', 'live performances', 'music events', 'worldwide fm'],
   });
 }
 

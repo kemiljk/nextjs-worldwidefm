@@ -202,7 +202,7 @@ export async function runUploadMasterFlow(
         }
       );
 
-      if (!updateRes.ok) {
+      if (!updateRes.ok || updateData.success !== true) {
         throw new Error(updateData.error || 'Failed to update episode');
       }
 

@@ -66,8 +66,9 @@ export function tokenizeSearchQuery(
 ): string[] {
   return searchTerm
     .trim()
+    .normalize('NFC')
     .split(/[\s,+/|]+/)
-    .map(token => token.replace(/^[^a-zA-Z0-9À-ÿ]+|[^a-zA-Z0-9À-ÿ]+$/g, ''))
+    .map(token => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}\p{M}]+$/gu, ''))
     .filter(token => token.length >= minTokenLength);
 }
 
@@ -86,7 +87,11 @@ export function buildSearchRegex(searchTerm: string | undefined): CosmicRegexCon
   }
 
   return {
-    $regex: tokens.map(token => `(?=.*${buildAccentInsensitivePattern(token)})`).join(''),
+    // A suffix containing every token implies the full line does too. Try
+    // each line once instead of restarting every lookahead at every character.
+    $regex:
+      '(?:^|[\\r\\n\u2028\u2029])' +
+      tokens.map(token => `(?=.*${buildAccentInsensitivePattern(token)})`).join(''),
     $options: 'i',
   };
 }

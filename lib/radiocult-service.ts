@@ -1,6 +1,5 @@
 import { isCurrentRadioEvent } from './radio-event-time';
-import { RadioShowObject, CosmicImage, GenreObject, HostObject } from './cosmic-config';
-import { extractDatePart, extractTimePart } from './date-utils';
+import { RadioShowObject } from './cosmic-config';
 
 function normalizeTitle(str: string): string {
   return str
@@ -200,95 +199,6 @@ async function fetchFromRadioCult<T>(
   } catch (error) {
     console.error(`Error fetching from RadioCult API (${endpoint}):`, error);
     throw error;
-  }
-}
-
-export async function getArtists(forceRefresh = false): Promise<RadioCultArtist[]> {
-  const endpoint = `/api/station/${STATION_ID}/artists`;
-  const cacheKey = createCacheKey(endpoint);
-  const cached = dataCache.get(cacheKey);
-
-  if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data;
-  }
-
-  try {
-    const data = await fetchFromRadioCult<{ artists: RadioCultArtist[] }>(endpoint);
-
-    dataCache.set(cacheKey, {
-      data: data.artists,
-      timestamp: Date.now(),
-    });
-
-    return data.artists;
-  } catch (error) {
-    console.error('Error fetching RadioCult artists:', error);
-    return [];
-  }
-}
-
-export async function getArtist(
-  identifier: string,
-  isSlug = false
-): Promise<RadioCultArtist | null> {
-  const endpoint = `/api/station/${STATION_ID}/artists/${identifier}`;
-  const cacheKey = createCacheKey(endpoint);
-  const cached = dataCache.get(cacheKey);
-
-  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data;
-  }
-
-  try {
-    const data = await fetchFromRadioCult<{ artist: RadioCultArtist }>(endpoint);
-
-    dataCache.set(cacheKey, {
-      data: data.artist,
-      timestamp: Date.now(),
-    });
-
-    return data.artist;
-  } catch (error) {
-    console.error(`Error fetching RadioCult artist (${identifier}):`, error);
-    return null;
-  }
-}
-
-export async function getArtistSchedule(
-  artistId: string,
-  startDate?: string,
-  endDate?: string
-): Promise<RadioCultEvent[]> {
-  const queryParams = new URLSearchParams();
-
-  if (startDate) {
-    queryParams.append('startDate', startDate);
-  }
-
-  if (endDate) {
-    queryParams.append('endDate', endDate);
-  }
-
-  const endpoint = `/api/station/${STATION_ID}/artists/${artistId}/schedule?${queryParams}`;
-  const cacheKey = createCacheKey(endpoint);
-  const cached = dataCache.get(cacheKey);
-
-  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data;
-  }
-
-  try {
-    const data = await fetchFromRadioCult<{ events: RadioCultEvent[] }>(endpoint);
-
-    dataCache.set(cacheKey, {
-      data: data.events,
-      timestamp: Date.now(),
-    });
-
-    return data.events;
-  } catch (error) {
-    console.error(`Error fetching RadioCult artist schedule (${artistId}):`, error);
-    return [];
   }
 }
 
@@ -551,86 +461,6 @@ export async function getScheduleData(): Promise<{
     console.error('Error getting schedule data:', error);
     throw error;
   }
-}
-
-/**
- * Transform RadioCult event to match the RadioShowObject format used in the app
- * Note: RadioCult events should ideally be matched with their corresponding Cosmic shows
- * to get accurate genre information from the Cosmic taxonomy.
- *
- * @param event - RadioCult event
- * @param cosmicShow - Optional Cosmic show to pull genres from
- */
-export function transformRadioCultEvent(
-  event: RadioCultEvent,
-  cosmicShow?: any
-): Partial<RadioShowObject> {
-  const now = new Date().toISOString();
-
-  const cosmicImage: CosmicImage | null = event.imageUrl
-    ? {
-        url: event.imageUrl,
-        imgix_url: event.imageUrl,
-      }
-    : null;
-
-  // Use genres from Cosmic show if available, otherwise leave empty
-  // Don't use RadioCult playlist tags as they don't match our genre taxonomy
-  const genreObjects: GenreObject[] = cosmicShow?.metadata?.genres || [];
-
-  const hostObjects: HostObject[] = event.artists.map(artist => ({
-    id: artist.id,
-    slug: artist.slug,
-    title: artist.name,
-    content: artist.description || '',
-    bucket: process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG || '',
-    created_at: now,
-    modified_at: now,
-    published_at: now,
-    status: 'published',
-    type: 'hosts',
-    metadata: {
-      description: artist.description || null,
-      image: artist.imageUrl
-        ? {
-            url: artist.imageUrl,
-            imgix_url: artist.imageUrl,
-          }
-        : null,
-    },
-  }));
-
-  // Calculate duration in MM:SS format
-  const durationMinutes = Math.floor(event.duration);
-  const duration = `${durationMinutes}:00`;
-
-  return {
-    id: event.id,
-    title: event.showName,
-    slug: event.slug,
-    type: 'episodes',
-    metadata: {
-      subtitle: event.showName,
-      description: event.description || null,
-      image: cosmicImage,
-      broadcast_date: extractDatePart(event.startTime),
-      duration,
-      player: null,
-      genres: genreObjects,
-      locations: [],
-      regular_hosts: hostObjects,
-      takeovers: [],
-      featured_on_homepage: false,
-      tracklist: null,
-      body_text: null,
-      broadcast_time:
-        extractTimePart(event.startTime) ||
-        new Date(event.startTime).toISOString().substring(11, 16),
-      broadcast_day: new Date(event.startTime).toLocaleDateString(),
-      page_link: null,
-      source: 'radiocult',
-    },
-  };
 }
 
 export async function getTags(forceRefresh = false, useSecretKey = false): Promise<RadioCultTag[]> {

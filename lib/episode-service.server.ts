@@ -167,37 +167,3 @@ export async function fetchRecentEpisodes(
 
   return response.objects || [];
 }
-
-/**
- * Get recent episode slugs for static generation
- * Used by generateStaticParams to pre-render popular episode pages
- */
-export async function getRecentEpisodeSlugs(limit: number = 200): Promise<{ slugs: string[] }> {
-  cacheLife('archive');
-  cacheTag('episodes');
-
-  try {
-    const todayStr = new Date().toISOString().slice(0, 10);
-
-    const response = await getPublicObjects(
-      {
-        type: 'episode',
-        status: 'published',
-        'metadata.broadcast_date': { $lte: todayStr },
-      },
-      { props: 'slug', limit: limit, sort: '-metadata.broadcast_date' }
-    );
-
-    interface EpisodeSlug {
-      slug?: string;
-    }
-    const slugs = (response.objects || [])
-      .map((ep: EpisodeSlug) => ep.slug)
-      .filter((slug: string | undefined): slug is string => !!slug);
-
-    return { slugs };
-  } catch (error) {
-    console.error('Error fetching episode slugs:', error);
-    throw error;
-  }
-}

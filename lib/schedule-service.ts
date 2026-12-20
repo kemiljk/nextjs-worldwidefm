@@ -349,6 +349,7 @@ async function fetchAutomaticEpisodes(dayDates: Partial<ScheduleDayMap>): Promis
   }
 
   try {
+    const weekdays = new Map(UK_WEEK_DAYS.map(day => [dayDates[day], day]));
     const allEpisodes = await fetchEpisodesForWeek(targetDates);
 
     if (allEpisodes.length === 0) {
@@ -362,14 +363,8 @@ async function fetchAutomaticEpisodes(dayDates: Partial<ScheduleDayMap>): Promis
           return null;
         }
 
-        const showDay = new Date(broadcastDate + 'T00:00:00Z').toLocaleDateString('en-GB', {
-          weekday: 'long',
-          timeZone: 'Europe/London',
-        }) as UkWeekday;
-
-        if (!showDay || !UK_WEEK_DAYS.includes(showDay)) {
-          return null;
-        }
+        const showDay = weekdays.get(broadcastDate);
+        if (!showDay) return null;
 
         return buildScheduleShow({
           episode,
@@ -406,14 +401,9 @@ export function sortScheduleItems(items: ScheduleShow[]): ScheduleShow[] {
 export async function getWeeklySchedule(): Promise<WeeklyScheduleResult> {
   try {
     const { dayDates, orderedDays } = getRollingUkWeek();
-    const targetDayDates = UK_WEEK_DAYS.reduce((acc, day) => {
-      acc[day] = dayDates[day];
-      return acc;
-    }, {} as Partial<ScheduleDayMap>);
-
     const [manualOverrides, automaticEpisodes] = await Promise.all([
-      fetchManualOverrides(targetDayDates),
-      fetchAutomaticEpisodes(targetDayDates),
+      fetchManualOverrides(dayDates),
+      fetchAutomaticEpisodes(dayDates),
     ]);
 
     const scheduleItems = sortScheduleItems(mergeScheduleItems(manualOverrides, automaticEpisodes));

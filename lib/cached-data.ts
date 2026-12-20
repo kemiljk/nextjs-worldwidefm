@@ -14,21 +14,6 @@ export async function getCachedGenres() {
   return response.objects as { id: string; slug: string; title: string }[];
 }
 
-export async function getCachedShowBySlug(slug: string) {
-  cacheLife('minutes');
-  cacheTag('episodes', 'shows', `episode-${slug}`);
-  return (
-    await getPublicObject(
-      { type: 'episode', slug },
-      {
-        props:
-          'id,slug,title,type,created_at,metadata.image,metadata.external_image_url,metadata.broadcast_date,metadata.broadcast_time,metadata.description,metadata.subtitle,metadata.player,metadata.duration,metadata.genres,metadata.regular_hosts,metadata.locations,metadata.takeovers',
-        depth: 1,
-      }
-    )
-  ).object;
-}
-
 export async function getCachedHostBySlug(slug: string) {
   cacheLife('minutes');
   cacheTag('hosts', 'content-relationships');

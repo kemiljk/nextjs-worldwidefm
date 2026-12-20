@@ -23,29 +23,6 @@ export interface AvailableFilters {
 
 export type FilterCategory = keyof AvailableFilters;
 
-export function getFilterItemsFromShow(show: any): AvailableFilters {
-  return {
-    genres: show.metadata?.genres || [],
-    locations: show.metadata?.locations || [],
-    hosts: show.metadata?.regular_hosts || [],
-    takeovers: show.metadata?.takeovers || [],
-    featuredShows: show.metadata?.featured_shows || [],
-    series: show.metadata?.series || [],
-  };
-}
-
-export function filterShowsByCategory(
-  shows: any[],
-  category: FilterCategory,
-  subfilter?: string
-): any[] {
-  return shows.filter(show => {
-    if (!show.metadata?.[category]) return false;
-    if (!subfilter) return show.metadata[category].length > 0;
-    return show.metadata[category].some((item: any) => item.id === subfilter);
-  });
-}
-
 export function deduplicateFilters<T extends FilterItem>(filters: T[]): T[] {
   const seenIds = new Set();
   const seenTitles = new Set();

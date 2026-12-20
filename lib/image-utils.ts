@@ -146,68 +146,6 @@ export const SRCSET_CONFIGS: Record<string, number[]> = {
   featured: [600, 900, 1200],
 };
 
-export function getThumbnailUrl(
-  src: string | undefined,
-  size: 'small' | 'medium' | 'large' = 'medium'
-): string {
-  if (!src) return '/image-placeholder.png';
-
-  const sizes = {
-    small: SIZE_PRESETS.thumbnailSmall,
-    medium: SIZE_PRESETS.thumbnailMedium,
-    large: SIZE_PRESETS.cardMobile,
-  };
-
-  const { width, height } = sizes[size];
-  return buildImgixUrl(src, {
-    width,
-    height,
-    quality: QUALITY_PRESETS.thumbnail,
-    fit: 'crop',
-  });
-}
-
-export function getCardImageUrl(
-  src: string | undefined,
-  variant: 'mobile' | 'tablet' | 'desktop' | 'featured' = 'desktop'
-): string {
-  if (!src) return '/image-placeholder.png';
-
-  const sizes = {
-    mobile: SIZE_PRESETS.cardMobile,
-    tablet: SIZE_PRESETS.cardTablet,
-    desktop: SIZE_PRESETS.cardDesktop,
-    featured: SIZE_PRESETS.featuredCard,
-  };
-
-  const { width, height } = sizes[variant];
-  const quality = variant === 'featured' ? QUALITY_PRESETS.featured : QUALITY_PRESETS.card;
-
-  return buildImgixUrl(src, { width, height, quality, fit: 'crop' });
-}
-
-export function getHeroImageUrl(
-  src: string | undefined,
-  variant: 'mobile' | 'tablet' | 'desktop' | 'fullWidth' = 'desktop'
-): string {
-  if (!src) return '/image-placeholder.png';
-
-  const sizes = {
-    mobile: SIZE_PRESETS.heroMobile,
-    tablet: SIZE_PRESETS.heroTablet,
-    desktop: SIZE_PRESETS.heroDesktop,
-    fullWidth: SIZE_PRESETS.heroFullWidth,
-  };
-
-  const { width, height } = sizes[variant];
-  return buildImgixUrl(src, {
-    width,
-    height,
-    quality: QUALITY_PRESETS.hero,
-    fit: 'crop',
-  });
-}
-
 export function getVideoThumbnailUrl(src: string | undefined, large: boolean = false): string {
   if (!src) return '/image-placeholder.png';
 
@@ -219,39 +157,10 @@ export function getVideoThumbnailUrl(src: string | undefined, large: boolean = f
   });
 }
 
-export function getPlaceholderUrl(src: string | undefined): string {
-  if (!src) return '/image-placeholder.png';
-
-  return buildImgixUrl(src, {
-    width: 20,
-    quality: QUALITY_PRESETS.placeholder,
-    blur: 50,
-    fit: 'crop',
-  });
-}
-
 export function extractImageUrl(
   image: { url?: string; imgix_url?: string } | string | undefined | null
 ): string {
   if (!image) return '/image-placeholder.png';
   if (typeof image === 'string') return image;
   return image.imgix_url || image.url || '/image-placeholder.png';
-}
-
-export function getBestImageSource(
-  metadata:
-    | {
-        external_image_url?: string;
-        image?: { url?: string; imgix_url?: string };
-      }
-    | undefined
-): string {
-  if (!metadata) return '/image-placeholder.png';
-
-  // Check external_image_url first (cold storage for old episodes)
-  if (metadata.external_image_url) {
-    return metadata.external_image_url;
-  }
-
-  return extractImageUrl(metadata.image);
 }
