@@ -18,6 +18,8 @@ const discoveries = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Vercel disables require(ESM) for external server dependencies. Bundle jsdom's ESM imports.
+  transpilePackages: ['jsdom'],
   turbopack: { root: import.meta.dirname },
   cacheComponents: true,
   // Keep existing link prefetch behaviour during the Next 16.5 upgrade.
