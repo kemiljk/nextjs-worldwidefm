@@ -1,4 +1,6 @@
 {
+  "installCommand": "bunx bun@1.5.0 install --frozen-lockfile",
+  "buildCommand": "bunx bun@1.5.0 run build",
   "functions": {
     "app/api/upload-media/route.ts": {
       "memory": 3009

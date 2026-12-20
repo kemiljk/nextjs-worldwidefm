@@ -1,13 +1,13 @@
 # Worldwide FM
 
-A global music radio platform founded by Gilles Peterson, connecting people through music that transcends borders and cultures. Built with Next.js 15, TypeScript, and Tailwind CSS.
+A global music radio platform founded by Gilles Peterson, connecting people through music that transcends borders and cultures. Built with Next.js 16.5, TypeScript, and Tailwind CSS.
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
-- **Node.js** 18+ (recommended: use [nvm](https://github.com/nvm-sh/nvm))
-- **Bun** (package manager) - [Install Bun](https://bun.sh/docs/installation)
+- **Node.js** 26.x (see `.node-version` for the version used in CI)
+- **[Bun](https://bun.sh/docs/installation)** 1.5.0
 
 ### Installation
 
@@ -279,7 +279,7 @@ NEXT_PUBLIC_RADIOCULT_API_URL=https://api.radiocult.fm
 
 ## 📚 Key Technologies
 
-- **Next.js 15**: React framework with App Router
+- **Next.js 16.5**: React framework with App Router
 - **TypeScript**: Type-safe JavaScript
 - **Tailwind CSS v4**: Utility-first CSS framework
 - **Radix UI**: Accessible component primitives
