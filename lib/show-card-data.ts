@@ -1,17 +1,56 @@
 import { broadcastToISOString } from './date-utils';
 import { resolveEpisodeImage } from './episode-image';
 
-interface CardRelation {
+export interface CardRelation {
   id?: string;
   slug?: string;
   title?: string;
   name?: string;
 }
+interface CardDetails {
+  date?: string;
+  broadcast_date?: string | null;
+  broadcast_time?: string | null;
+  broadcast_date_old?: string | null;
+  duration?: string | number | null;
+  player?: string | null;
+  location?: CardRelation;
+  locations?: CardRelation[];
+  genres?: CardRelation[];
+  regular_hosts?: CardRelation[];
+}
+export interface ShowCardSource extends CardDetails {
+  id?: string;
+  slug: string;
+  key?: string;
+  type?: string;
+  title?: string;
+  name?: string;
+  url?: string | null;
+  image?: string;
+  imgix_url?: string;
+  created_at?: string;
+  created_time?: string;
+  host?: string;
+  user?: { name?: string; username?: string };
+  pictures?: { large?: string; medium?: string; small?: string };
+  enhanced_genres?: CardRelation[];
+  tags?: (string | (CardRelation & { key?: string }))[];
+  __source?: string;
+  episodeData?: unknown;
+  metadata?: CardDetails & {
+    subtitle?: string | null;
+    description?: string | null;
+    video_url?: string | null;
+    image?: { imgix_url?: string; url?: string } | null;
+    external_image_url?: string | null;
+  };
+}
 const relations = (items: CardRelation[] = []) =>
   items.map(({ id, slug, title, name }) => ({ id, slug, title: title || name }));
 
 /** Public card/player data only. Detail pages keep their full body and tracklist separately. */
-export function toShowCardData(show: any) {
+export function toShowCardData<T extends ShowCardSource>(show: T) {
   const source = show.metadata || {};
   const image = resolveEpisodeImage(source) || show.image || '/image-placeholder.png';
   const player = source.player || show.player || show.url || '';

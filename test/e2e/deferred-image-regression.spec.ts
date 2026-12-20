@@ -20,18 +20,31 @@ for (const viewport of [
           observer.observe = (target: Element) => {
             if (target instanceof HTMLImageElement) {
               pending.set(target, () =>
-                callback([{ target, isIntersecting: true } as IntersectionObserverEntry], observer)
+                callback(
+                  [
+                    {
+                      target,
+                      isIntersecting: true,
+                      time: performance.now(),
+                      boundingClientRect: target.getBoundingClientRect(),
+                      intersectionRect: target.getBoundingClientRect(),
+                      intersectionRatio: 1,
+                      rootBounds: null,
+                    },
+                  ],
+                  observer
+                )
               );
             } else observe(target);
           };
           return observer;
         } as unknown as typeof IntersectionObserver;
-        (window as any).pendingArtworkCount = () => pending.size;
-        (window as any).releaseArtwork = () => {
+        window.pendingArtworkCount = () => pending.size;
+        window.releaseArtwork = () => {
           for (const release of pending.values()) release();
           pending.clear();
         };
-        (window as any).io = () => ({ on() {}, disconnect() {} });
+        window.io = () => ({ on() {}, disconnect() {} });
       });
       await page.route('https://imgix.cosmicjs.com/**', route =>
         route.fulfill({
@@ -42,9 +55,7 @@ for (const viewport of [
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       const deferred = page.locator('main img[data-deferred-image="true"]').first();
       await expect(deferred).toBeAttached();
-      await expect
-        .poll(() => page.evaluate(() => (window as any).pendingArtworkCount()))
-        .toBeGreaterThan(0);
+      await expect.poll(() => page.evaluate(() => window.pendingArtworkCount())).toBeGreaterThan(0);
       const artwork = await deferred.elementHandle();
       // Hold back the observer so Safari has time to decode the temporary resource.
       await artwork!.evaluate(async (img: HTMLImageElement) => {
@@ -53,7 +64,7 @@ for (const viewport of [
         img.dispatchEvent(new Event('error'));
       });
       await expect(deferred).toBeAttached();
-      await page.evaluate(() => (window as any).releaseArtwork());
+      await page.evaluate(() => window.releaseArtwork());
       await expect
         .poll(() =>
           artwork!.evaluate(

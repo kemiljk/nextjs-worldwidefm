@@ -97,8 +97,8 @@ export default async function HostPage({ params }: { params: Promise<{ slug: str
     try {
       const { data: userData } = await getUserData(user.id);
       if (userData?.metadata?.favourite_hosts) {
-        const favoriteHostIds = userData.metadata.favourite_hosts.map((h: any) =>
-          typeof h === 'string' ? h : h.id
+        const favoriteHostIds = userData.metadata.favourite_hosts.map(
+          (h: string | { id: string }) => (typeof h === 'string' ? h : h.id)
         );
         isFavorited = favoriteHostIds.includes(host.id);
       }
@@ -143,19 +143,21 @@ export default async function HostPage({ params }: { params: Promise<{ slug: str
             <div className='flex items-center flex-wrap gap-2'>
               {host.metadata?.genres?.length > 0 && (
                 <div className='flex flex-wrap'>
-                  {host.metadata.genres.map((genre: any) => (
-                    <GenreTag
-                      variant='large'
-                      key={genre.id || genre.slug}
-                      href={genre.id ? getGenreLink(genre.id) : undefined}
-                    >
-                      {genre.title || genre.name}
-                    </GenreTag>
-                  ))}
+                  {host.metadata.genres.map(
+                    (genre: { id: string; title: string; name?: string; slug: string }) => (
+                      <GenreTag
+                        variant='large'
+                        key={genre.id || genre.slug}
+                        href={genre.id ? getGenreLink(genre.id) : undefined}
+                      >
+                        {genre.title || genre.name}
+                      </GenreTag>
+                    )
+                  )}
                 </div>
               )}
             </div>
-            <FavoriteButton item={host as any} type='host' isFavorited={isFavorited} />
+            <FavoriteButton item={host} type='host' isFavorited={isFavorited} />
           </div>
 
           {(host.metadata?.locations?.length > 0 || host.metadata?.location) && (
@@ -163,15 +165,17 @@ export default async function HostPage({ params }: { params: Promise<{ slug: str
               <MapPin className='h-4 w-4 shrink-0' />
               <div className='flex flex-wrap gap-x-1.5 gap-y-1 items-center'>
                 {host.metadata?.locations?.length > 0 ? (
-                  host.metadata.locations.map((loc: any, i: number) => (
-                    <span
-                      key={loc.id || loc.slug}
-                      className='text-m8 font-mono uppercase tracking-wider'
-                    >
-                      {loc.title}
-                      {i < host.metadata.locations.length - 1 && <span className='mx-1'>•</span>}
-                    </span>
-                  ))
+                  host.metadata.locations.map(
+                    (loc: { id: string; title: string; slug: string }, i: number) => (
+                      <span
+                        key={loc.id || loc.slug}
+                        className='text-m8 font-mono uppercase tracking-wider'
+                      >
+                        {loc.title}
+                        {i < host.metadata.locations.length - 1 && <span className='mx-1'>•</span>}
+                      </span>
+                    )
+                  )
                 ) : (
                   <span className='text-m8 font-mono uppercase tracking-wider'>
                     {typeof host.metadata.location === 'object'

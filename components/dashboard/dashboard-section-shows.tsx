@@ -1,4 +1,5 @@
 'use client';
+import type { EpisodeObject } from '@/lib/cosmic-types';
 
 import { useEffect, useState } from 'react';
 import { ShowCard } from '@/components/ui/show-card';
@@ -17,7 +18,7 @@ export function DashboardSectionShows({
   limit = 4,
   title,
 }: DashboardSectionShowsProps) {
-  const [episodes, setEpisodes] = useState<any[]>([]);
+  const [episodes, setEpisodes] = useState<(EpisodeObject & { _id?: string })[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

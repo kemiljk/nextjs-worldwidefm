@@ -27,7 +27,7 @@ export async function getCosmicHosts(): Promise<CosmicHost[]> {
       throw new Error('Invalid response format from Cosmic API');
     }
 
-    return response.objects.map((host: any) => ({
+    return response.objects.map(host => ({
       id: host.id,
       slug: host.slug,
       title: host.title,

@@ -68,7 +68,7 @@ export default function ContactForm({ contactInfo }: ContactFormProps) {
         setSubmitStatus('error');
         setSubmitMessage(result.error || 'Failed to send message. Please try again.');
       }
-    } catch (error) {
+    } catch {
       plausible('Contact Form Error', {
         props: {
           error: 'Network error',

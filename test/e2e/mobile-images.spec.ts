@@ -18,7 +18,7 @@ test('mobile hero requests a suitably sized image and off-screen cards load on a
       imageRequests.push(request.url());
   });
   await page.addInitScript(() => {
-    (window as any).io = () => ({ on() {}, disconnect() {} });
+    window.io = () => ({ on() {}, disconnect() {} });
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const hero = page.locator('main img[fetchpriority="high"]').first();

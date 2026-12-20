@@ -1,3 +1,6 @@
+import type { ProcessedHomepageSection } from '@/lib/cosmic-types';
+import type { VideoObject, PostObject } from '@/lib/cosmic-config';
+import type { ShowCardSource } from '@/lib/show-card-data';
 import React, { Suspense } from 'react';
 import { Metadata } from 'next';
 import { connection } from 'next/server';
@@ -45,14 +48,14 @@ export async function generateMetadata(): Promise<Metadata> {
 // auto-generated blocks (archive, genre selector, video, editorial) can be
 // positioned anywhere in page_order.
 interface HomepageRenderContext {
-  colouredSections: any[];
-  archiveShows: any[];
-  videos: any[];
-  posts: any[];
+  colouredSections: ProcessedHomepageSection[];
+  archiveShows: ShowCardSource[];
+  videos: VideoObject[];
+  posts: PostObject[];
   genreSelector: {
-    shows: any[];
-    randomShowsByGenre: Record<string, any>;
-    allCanonicalGenres: any[];
+    shows: ShowCardSource[];
+    randomShowsByGenre: Record<string, ShowCardSource>;
+    allCanonicalGenres: Awaited<ReturnType<typeof getCanonicalGenres>>;
   };
   locationSelector: {
     locations: LocationOption[];
@@ -60,12 +63,12 @@ interface HomepageRenderContext {
   };
 }
 
-function renderShowsGrid(title: string, items: any[]): React.ReactNode {
+function renderShowsGrid(title: string, items: ShowCardSource[]): React.ReactNode {
   return (
     <section className='py-8 px-5'>
       <h2 className='text-h8 md:text-h7 font-bold mb-4 tracking-tight uppercase'>{title}</h2>
       <div className='grid grid-cols-2 md:grid-cols-5 gap-3 w-full h-auto'>
-        {items.map((show: any, index: number) => {
+        {items.map((show, index: number) => {
           const transformed = transformShowToViewData(show);
           return (
             <ShowCard
@@ -109,7 +112,7 @@ function renderLocationSelector(ctx: HomepageRenderContext): React.ReactNode {
 }
 
 /** Locations of the recent shows: they are known to have archive audio worth suggesting. */
-function suggestLocations(shows: any[], limit = 8): LocationOption[] {
+function suggestLocations(shows: ShowCardSource[], limit = 8): LocationOption[] {
   const suggested = new Map<string, LocationOption>();
   for (const show of shows) {
     for (const location of show.locations || show.metadata?.locations || []) {
@@ -153,13 +156,18 @@ function renderPageOrderItem(item: PageOrderItem, ctx: HomepageRenderContext): R
       }
       if (isVideos) {
         return (
-          <VideoSection videos={items.slice(0, 3)} title={sectionTitle} className='pt-8' curated />
+          <VideoSection
+            videos={items.slice(0, 3) as VideoObject[]}
+            title={sectionTitle}
+            className='pt-8'
+            curated
+          />
         );
       }
       if (isEditorial) {
         return (
           <EditorialSection
-            posts={items.slice(0, 3)}
+            posts={items.slice(0, 3) as PostObject[]}
             title={sectionTitle}
             className='pt-8'
             isHomepage={true}
@@ -205,12 +213,12 @@ function renderPageOrderItem(item: PageOrderItem, ctx: HomepageRenderContext): R
 
     // Editors can drop a single video or post straight into page_order.
     case 'videos':
-      return <VideoSection videos={[item as any]} className='pt-8' curated />;
+      return <VideoSection videos={[item as VideoObject]} className='pt-8' curated />;
 
     case 'posts':
       return (
         <EditorialSection
-          posts={[item as any]}
+          posts={[item as PostObject]}
           title='Editorial'
           className='pt-8'
           isHomepage={true}
@@ -257,14 +265,14 @@ async function HomeContent() {
   const pageOrder = homepageData?.metadata?.page_order || [];
 
   const colouredSectionItems = pageOrder.filter(item => item.type === 'coloured-sections');
-  let colouredSections: any[] = [];
+  let colouredSections: ProcessedHomepageSection[] = [];
 
   if (colouredSectionItems.length > 0) {
     // Preserve the previous cached page if a section refresh fails.
     const allSections = await Promise.all(
       colouredSectionItems.flatMap(item => {
         const sectionData = item.metadata?.coloured_section || [];
-        return sectionData.map(async (section: any, idx: number) => {
+        return sectionData.map(async (section): Promise<ProcessedHomepageSection> => {
           const colorMap: Record<string, string> = {
             Orange: '#f8971d',
             Green: '#88ca4f',
@@ -273,41 +281,41 @@ async function HomeContent() {
           };
 
           try {
-            let shows: any[] = [];
+            let shows: ShowCardSource[] = [];
 
             if (Array.isArray(section.episodes) && section.episodes.length > 0) {
               // Cosmic may return object references as IDs or expanded objects.
               const selected = await Promise.all(
-                section.episodes.map((episode: any) => {
-                  if (episode?.metadata) return episode;
+                section.episodes.map(episode => {
+                  if (typeof episode !== 'string' && episode?.metadata) return episode;
                   const id = typeof episode === 'string' ? episode : episode?.id;
                   return id ? fetchCosmicObjectById(id) : null;
                 })
               );
-              shows = selected.filter(Boolean).map((episode: any) => {
-                const transformed = transformShowToViewData(episode);
-                return { ...transformed, key: transformed.slug };
-              });
+              shows = selected
+                .filter(episode => episode != null)
+                .map(episode => {
+                  const transformed = transformShowToViewData(episode);
+                  return { ...transformed, key: transformed.slug };
+                });
             } else if (Array.isArray(section.hosts) && section.hosts.length > 0) {
               const hostIds = section.hosts
-                .map((host: any) => (typeof host === 'string' ? host : host?.id))
+                .map(host => (typeof host === 'string' ? host : host?.id))
                 .filter(Boolean);
               if (hostIds.length > 0) {
                 const episodes = await getEpisodes({ host: hostIds, limit: 10 });
-                shows = episodes.episodes.map((episode: any) => {
+                shows = episodes.episodes.map(episode => {
                   const transformed = transformShowToViewData(episode);
                   return { ...transformed, key: transformed.slug };
                 });
               }
             } else if (section.show_type) {
               const showTypeId =
-                typeof section.show_type === 'object' && section.show_type?.id
-                  ? section.show_type.id
-                  : section.show_type;
+                typeof section.show_type === 'object' ? section.show_type.id : section.show_type;
 
               const episodes = await getEpisodes({ showType: [showTypeId], limit: 10 });
 
-              shows = (episodes.episodes || []).map((episode: any) => {
+              shows = (episodes.episodes || []).map(episode => {
                 const transformed = transformShowToViewData(episode);
                 return {
                   ...transformed,
@@ -317,7 +325,10 @@ async function HomeContent() {
             }
 
             const colorName =
-              section.colour || section.show_type?.metadata?.colour?.value || 'Orange';
+              section.colour ||
+              (typeof section.show_type === 'object' &&
+                section.show_type?.metadata?.colour?.value) ||
+              'Orange';
             const backgroundColor = colorMap[colorName] || '#f8971d';
 
             return {
@@ -347,8 +358,19 @@ async function HomeContent() {
       Array.isArray(homepageData.metadata.coloured_sections)
     ) {
       try {
-        const sections = homepageData.metadata.coloured_sections as any;
-        if (sections.length > 0 && sections[0]?.items && sections[0]?.layout) {
+        const sections: unknown[] = homepageData.metadata.coloured_sections;
+        if (
+          sections.length &&
+          sections.every(
+            (s): s is ProcessedHomepageSection =>
+              !!s &&
+              typeof s === 'object' &&
+              'items' in s &&
+              Array.isArray(s.items) &&
+              'layout' in s &&
+              !!s.layout
+          )
+        ) {
           colouredSections = await createColouredSections(sections);
         }
       } catch (error) {
@@ -375,8 +397,8 @@ async function HomeContent() {
   const genreCounts = shows.reduce(
     (acc, episode) => {
       const genres = episode.genres || [];
-      genres.forEach((genre: any) => {
-        const genreTitle = genre.title || genre.name;
+      genres.forEach(genre => {
+        const genreTitle = genre.title;
         if (genreTitle && !noise.has(genreTitle.toLowerCase())) {
           acc[genreTitle] = (acc[genreTitle] || 0) + 1;
         }
@@ -459,7 +481,7 @@ async function HomeContent() {
                   console.error(`Error fetching hero episode ${item.slug}:`, error);
                 }
 
-                const playerUrl = item.metadata?.player as unknown as string | undefined;
+                const playerUrl = item.metadata?.player;
                 return {
                   ...item,
                   key: item.slug,
@@ -488,7 +510,7 @@ async function HomeContent() {
     heroItemsPromise,
   ]);
 
-  const randomShowsByGenre: Record<string, any> = {};
+  const randomShowsByGenre: Record<string, ShowCardSource> = {};
   for (const [genreTitle, show] of Object.entries(
     selectHomepageGenreEpisodes(preloadGenres, genreResults.shows)
   )) {
@@ -499,7 +521,7 @@ async function HomeContent() {
   // Prefer the editor's hand-picked archive selection, falling back to random episodes.
   const curatedArchive = homepageData?.metadata?.archive_shows || [];
   const archiveSource = curatedArchive.length > 0 ? curatedArchive : archiveResponse.shows || [];
-  const archiveShows = archiveSource.map((show: any) => {
+  const archiveShows = archiveSource.map(show => {
     const transformed = transformShowToViewData(show);
     return { ...transformed, key: transformed.slug };
   });

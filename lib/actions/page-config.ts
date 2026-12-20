@@ -26,11 +26,13 @@ export async function getEditorialPageConfig(): Promise<PageConfig | null> {
       return null;
     }
 
-    const categoryOrder = (response.object.metadata?.category_order || []).map((cat: any) => ({
-      id: cat.id,
-      slug: cat.slug,
-      title: cat.title,
-    }));
+    const categoryOrder = (response.object.metadata?.category_order || []).map(
+      (cat: CategoryOrder) => ({
+        id: cat.id,
+        slug: cat.slug,
+        title: cat.title,
+      })
+    );
 
     return {
       category_order: categoryOrder,
@@ -55,11 +57,13 @@ export async function getVideosPageConfig(): Promise<PageConfig | null> {
       return null;
     }
 
-    const categoryOrder = (response.object.metadata?.category_order || []).map((cat: any) => ({
-      id: cat.id,
-      slug: cat.slug,
-      title: cat.title,
-    }));
+    const categoryOrder = (response.object.metadata?.category_order || []).map(
+      (cat: CategoryOrder) => ({
+        id: cat.id,
+        slug: cat.slug,
+        title: cat.title,
+      })
+    );
 
     return {
       category_order: categoryOrder,

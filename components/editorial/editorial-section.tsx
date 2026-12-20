@@ -177,10 +177,10 @@ export default function EditorialSection({
           <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6'>
             {posts.slice(0, 3).map((post: Post) => {
               const tags = (post.metadata?.categories || [])
-                .map((cat: any) => {
+                .map(cat => {
                   if (typeof cat === 'string') return cat;
-                  if (cat && typeof cat === 'object' && typeof (cat as any).title === 'string')
-                    return (cat as any).title;
+                  if (cat && typeof cat === 'object' && typeof cat.title === 'string')
+                    return cat.title;
                   return '';
                 })
                 .filter((tag: string) => !!tag);
@@ -217,7 +217,7 @@ export default function EditorialSection({
       ) : (
         <>
           <div className='grid grid-cols-1 md:grid-cols-3 gap-10'>
-            {combinedItems.map((item, index) => {
+            {combinedItems.map(item => {
               if (item.type === 'event') {
                 const event = item.data;
                 return (
@@ -226,7 +226,7 @@ export default function EditorialSection({
                     title={event.title}
                     slug={event.slug}
                     image={
-                      (event.metadata as any)?.external_image_url ||
+                      event.metadata?.external_image_url ||
                       event.metadata?.image?.imgix_url ||
                       '/image-placeholder.png'
                     }
@@ -239,10 +239,10 @@ export default function EditorialSection({
               } else {
                 const post = item.data;
                 const tags = (post.metadata?.categories || [])
-                  .map((cat: any) => {
+                  .map(cat => {
                     if (typeof cat === 'string') return cat;
-                    if (cat && typeof cat === 'object' && typeof (cat as any).title === 'string')
-                      return (cat as any).title;
+                    if (cat && typeof cat === 'object' && typeof cat.title === 'string')
+                      return cat.title;
                     return '';
                   })
                   .filter((tag: string) => !!tag);

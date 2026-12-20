@@ -1,10 +1,26 @@
 import { test, expect } from './returning-visitor';
 
+declare global {
+  interface Window {
+    __socketHandlers: Record<string, (data?: unknown) => void>;
+    __emitPlayerMetadata: (data: unknown) => void;
+    __playCount: number;
+    __pauseCount: number;
+    __loadCount: number;
+    pendingArtworkCount: () => number;
+    releaseArtwork: () => void;
+    io: () => {
+      on: (event: string, callback: (data?: unknown) => void) => void;
+      disconnect: () => void;
+      readyState?: number;
+    };
+  }
+}
 const installSocketStub = () => {
-  (window as any).__socketHandlers = {};
-  (window as any).io = () => ({
+  window.__socketHandlers = {};
+  window.io = () => ({
     on: (event: string, callback: (data?: unknown) => void) => {
-      (window as any).__socketHandlers[event] = callback;
+      window.__socketHandlers[event] = callback;
       if (event === 'connect') {
         setTimeout(() => callback(), 0);
       }
@@ -12,26 +28,26 @@ const installSocketStub = () => {
     disconnect: () => {},
     readyState: 1,
   });
-  (window as any).__emitPlayerMetadata = (data: unknown) => {
-    const handler = (window as any).__socketHandlers?.['player-metadata'];
+  window.__emitPlayerMetadata = (data: unknown) => {
+    const handler = window.__socketHandlers?.['player-metadata'];
     if (handler) handler(data);
   };
 };
 
 const installMediaStubs = () => {
-  (window as any).__playCount = 0;
-  (window as any).__pauseCount = 0;
-  (window as any).__loadCount = 0;
+  window.__playCount = 0;
+  window.__pauseCount = 0;
+  window.__loadCount = 0;
 
   const originalPause = HTMLMediaElement.prototype.pause;
 
   HTMLMediaElement.prototype.pause = function () {
-    (window as any).__pauseCount += 1;
+    window.__pauseCount += 1;
     return originalPause.call(this);
   };
 
   HTMLMediaElement.prototype.load = function () {
-    (window as any).__loadCount += 1;
+    window.__loadCount += 1;
   };
 };
 
@@ -56,7 +72,7 @@ test.beforeEach(async ({ page }) => {
 test('plays without metadata and shows generic label', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = function () {
-      (window as any).__playCount += 1;
+      window.__playCount += 1;
       this.dispatchEvent(new Event('playing'));
       return Promise.resolve();
     };
@@ -75,16 +91,16 @@ test('plays without metadata and shows generic label', async ({ page }) => {
   await expect(toggle).toHaveAttribute('data-state', 'playing');
   await expect(page.getByTestId('live-player-fallback-link')).toHaveCount(0);
 
-  const playCount = await page.evaluate(() => (window as any).__playCount);
+  const playCount = await page.evaluate(() => window.__playCount);
   expect(playCount).toBe(1);
 });
 
 test('shows fallback link on playback failure', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = function () {
-      (window as any).__playCount += 1;
+      window.__playCount += 1;
       const error = new Error('NotAllowedError');
-      (error as any).name = 'NotAllowedError';
+      error.name = 'NotAllowedError';
       return Promise.reject(error);
     };
   });
@@ -103,7 +119,7 @@ test('shows fallback link on playback failure', async ({ page }) => {
 test('metadata updates do not pause playback', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = function () {
-      (window as any).__playCount += 1;
+      window.__playCount += 1;
       this.dispatchEvent(new Event('playing'));
       return Promise.resolve();
     };
@@ -116,11 +132,11 @@ test('metadata updates do not pause playback', async ({ page }) => {
   await expect(toggle).toHaveAttribute('data-state', 'playing');
 
   await page.evaluate(() => {
-    (window as any).__pauseCount = 0;
+    window.__pauseCount = 0;
   });
 
   await page.evaluate(() => {
-    (window as any).__emitPlayerMetadata({
+    window.__emitPlayerMetadata({
       content: { name: 'Test Show', artist: 'Test Artist' },
       metadata: { title: 'Track' },
     });
@@ -130,7 +146,7 @@ test('metadata updates do not pause playback', async ({ page }) => {
   await expect(label).toHaveText(/test show/i);
   await expect(page.getByTestId('live-player-live-indicator')).toBeVisible();
 
-  const pauseCount = await page.evaluate(() => (window as any).__pauseCount);
+  const pauseCount = await page.evaluate(() => window.__pauseCount);
   expect(pauseCount).toBe(0);
   await expect(toggle).toHaveAttribute('data-state', 'playing');
 });
@@ -138,7 +154,7 @@ test('metadata updates do not pause playback', async ({ page }) => {
 test('a new programme does not restart a stream the listener paused', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = function () {
-      (window as any).__playCount += 1;
+      window.__playCount += 1;
       this.dispatchEvent(new Event('playing'));
       return Promise.resolve();
     };
@@ -152,9 +168,9 @@ test('a new programme does not restart a stream the listener paused', async ({ p
   await toggle.click();
   await expect(toggle).toHaveAttribute('data-state', 'paused');
 
-  const playCountBeforeChange = await page.evaluate(() => (window as any).__playCount);
+  const playCountBeforeChange = await page.evaluate(() => window.__playCount);
   await page.evaluate(() => {
-    (window as any).__emitPlayerMetadata({
+    window.__emitPlayerMetadata({
       content: { name: 'The Next Programme', artist: 'New Presenter' },
       metadata: { title: 'New Programme' },
     });
@@ -162,7 +178,7 @@ test('a new programme does not restart a stream the listener paused', async ({ p
 
   await expect(page.getByTestId('live-player-label')).toHaveText(/the next programme/i);
   await expect(toggle).toHaveAttribute('data-state', 'paused');
-  expect(await page.evaluate(() => (window as any).__playCount)).toBe(playCountBeforeChange);
+  expect(await page.evaluate(() => window.__playCount)).toBe(playCountBeforeChange);
 });
 
 test('a polled schedule change does not restart a paused stream', async ({ page }) => {
@@ -180,7 +196,7 @@ test('a polled schedule change does not restart a paused stream', async ({ page 
   );
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = function () {
-      (window as any).__playCount += 1;
+      window.__playCount += 1;
       this.dispatchEvent(new Event('playing'));
       return Promise.resolve();
     };
@@ -192,18 +208,18 @@ test('a polled schedule change does not restart a paused stream', async ({ page 
   await toggle.click();
   await toggle.click();
   await expect(toggle).toHaveAttribute('data-state', 'paused');
-  const playCountBeforeChange = await page.evaluate(() => (window as any).__playCount);
+  const playCountBeforeChange = await page.evaluate(() => window.__playCount);
 
   currentShow = 'Second Programme';
   await expect(page.getByTestId('live-player-label')).toHaveText(/second programme/i);
   await expect(toggle).toHaveAttribute('data-state', 'paused');
-  expect(await page.evaluate(() => (window as any).__playCount)).toBe(playCountBeforeChange);
+  expect(await page.evaluate(() => window.__playCount)).toBe(playCountBeforeChange);
 });
 
 test('slow connection shows loading state before playing', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = function () {
-      (window as any).__playCount += 1;
+      window.__playCount += 1;
       return new Promise<void>(resolve => {
         setTimeout(() => {
           this.dispatchEvent(new Event('playing'));
@@ -225,7 +241,7 @@ test('slow connection shows loading state before playing', async ({ page }) => {
 test('the live indicator is hidden while the playlist is playing', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {
-    (window as any).__emitPlayerMetadata({
+    window.__emitPlayerMetadata({
       content: { name: 'WWFM Playlist' },
       metadata: { title: 'Track' },
     });

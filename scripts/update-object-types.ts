@@ -2,7 +2,7 @@ import { createBucketClient } from '@cosmicjs/sdk';
 
 const cosmic = createBucketClient({
   bucketSlug: process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG || '',
-  readKey: (process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY) || '',
+  readKey: process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY || '',
   writeKey: process.env.COSMIC_WRITE_KEY || '',
 });
 
@@ -198,8 +198,11 @@ async function updateObjectType(config: ObjectTypeUpdateConfig) {
 
     console.log(`  └─ ✅ Successfully updated "${slug}"`);
     return true;
-  } catch (error: any) {
-    console.error(`  └─ ❌ Error updating "${slug}":`, error.message || error);
+  } catch (error) {
+    console.error(
+      `  └─ ❌ Error updating "${slug}":`,
+      error instanceof Error ? error.message : error
+    );
     return false;
   }
 }
@@ -216,8 +219,7 @@ async function createObjectType(config: NewObjectTypeConfig) {
         console.log(`  └─ ✅ Object type "${slug}" already exists, skipping creation`);
         return true;
       }
-    } catch {
-    }
+    } catch {}
 
     console.log(`  ├─ Creating new object type...`);
     await cosmic.objectTypes.insertOne({
@@ -231,8 +233,11 @@ async function createObjectType(config: NewObjectTypeConfig) {
 
     console.log(`  └─ ✅ Successfully created "${slug}"`);
     return true;
-  } catch (error: any) {
-    console.error(`  └─ ❌ Error creating "${slug}":`, error.message || error);
+  } catch (error) {
+    console.error(
+      `  └─ ❌ Error creating "${slug}":`,
+      error instanceof Error ? error.message : error
+    );
     return false;
   }
 }

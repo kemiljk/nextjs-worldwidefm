@@ -15,17 +15,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ episodes: [] });
     }
 
-    const episodes: any[] = [];
+    type Page = Awaited<ReturnType<typeof getEpisodesForShows>>;
+    const episodes: Page['shows'] = [];
     const perRequestLimit = Math.max(limit + 5, 15);
 
-    const fetchWithTimeout = async (promise: Promise<any>, ms: number) => {
-      const timeout = new Promise((_, reject) =>
+    const fetchWithTimeout = async (promise: Promise<Page>, ms: number) => {
+      const timeout = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error('timeout')), ms)
       );
       return Promise.race([promise, timeout]);
     };
 
-    const promises: Promise<any>[] = [];
+    const promises: Promise<Page>[] = [];
 
     if (genres.length > 0) {
       promises.push(

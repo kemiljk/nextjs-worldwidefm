@@ -6,7 +6,13 @@ import { useAuth } from '@/cosmic/blocks/user-management/AuthContext';
 import AuthForm from '@/cosmic/blocks/user-management/AuthForm';
 import { Loader2 } from 'lucide-react';
 
-export default function LoginClient({ onSubmit, redirect }: { onSubmit: any; redirect: string }) {
+export default function LoginClient({
+  onSubmit,
+  redirect,
+}: {
+  onSubmit: typeof import('./actions').login;
+  redirect: string;
+}) {
   const { user, isLoading, login: authLogin } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();

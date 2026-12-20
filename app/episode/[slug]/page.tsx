@@ -71,7 +71,13 @@ function HostLink({ host, className }: { host: unknown; className: string }) {
   );
 }
 
-function TakeoverLink({ takeover, className }: { takeover: any; className: string }) {
+function TakeoverLink({
+  takeover,
+  className,
+}: {
+  takeover: { title?: string; name?: string; slug?: string };
+  className: string;
+}) {
   const displayName = takeover.title || takeover.name || 'Unknown';
   let href = '#';
 
@@ -179,10 +185,10 @@ async function EpisodeDetails({ episode }: { episode: EpisodeObject }) {
     episode.metadata.broadcast_date_old
   );
 
-  const hostIds = episode.metadata.regular_hosts?.map((host: any) => host.id).filter(Boolean) || [];
-  const genreIds = episode.metadata.genres?.map((genre: any) => genre.id).filter(Boolean) || [];
+  const hostIds = episode.metadata.regular_hosts?.map(host => host.id).filter(Boolean) || [];
+  const genreIds = episode.metadata.genres?.map(genre => genre.id).filter(Boolean) || [];
   const takeoverIds =
-    episode.metadata.takeovers?.map((takeover: any) => takeover.id).filter(Boolean) || [];
+    episode.metadata.takeovers?.map(takeover => takeover.id).filter(Boolean) || [];
 
   const [{ episodes: relatedEpisodesRaw, matchType, genreId }, canonicalGenres, user] =
     await Promise.all([
@@ -194,7 +200,7 @@ async function EpisodeDetails({ episode }: { episode: EpisodeObject }) {
 
   // Pick a heading that honestly reflects how episodes were matched
   let relatedHeading = 'Related Episodes';
-  const matchedGenre = episode.metadata.genres?.find((genre: any) => genre.id === genreId);
+  const matchedGenre = episode.metadata.genres?.find(genre => genre.id === genreId);
   if (matchType === 'genre' && matchedGenre) {
     const genreName = matchedGenre.title;
     relatedHeading = `More in ${genreName}`;
@@ -221,15 +227,15 @@ async function EpisodeDetails({ episode }: { episode: EpisodeObject }) {
         episode.id
       );
       if (userData?.metadata?.listen_later) {
-        const savedIds = userData.metadata.listen_later.map((s: any) =>
+        const savedIds = userData.metadata.listen_later.map((s: string | { id: string }) =>
           typeof s === 'string' ? s : s.id
         );
         isSaved = savedIds.includes(episode.id);
       }
 
       if (userData?.metadata?.favourite_hosts && episode.metadata.regular_hosts?.[0]) {
-        const favoriteHostIds = userData.metadata.favourite_hosts.map((h: any) =>
-          typeof h === 'string' ? h : h.id
+        const favoriteHostIds = userData.metadata.favourite_hosts.map(
+          (h: string | { id: string }) => (typeof h === 'string' ? h : h.id)
         );
         isHostFavorited = favoriteHostIds.includes(episode.metadata.regular_hosts[0].id);
       }
@@ -270,7 +276,7 @@ async function EpisodeDetails({ episode }: { episode: EpisodeObject }) {
           {episode.metadata.genres?.length > 0 && (
             <div>
               <div className='flex flex-wrap my-3'>
-                {episode.metadata.genres.map((genre: any) => {
+                {episode.metadata.genres.map(genre => {
                   const genreLink = genre.id ? getGenreLink(genre.id) : undefined;
                   return (
                     <GenreTag key={genre.id || genre.slug} variant='large' href={genreLink}>
@@ -305,7 +311,7 @@ async function EpisodeDetails({ episode }: { episode: EpisodeObject }) {
               {episode.metadata.regular_hosts?.length > 0 && (
                 <>
                   <div className='flex flex-row flex-wrap items-center gap-1'>
-                    {episode.metadata.regular_hosts.map((host: any, index: number) => (
+                    {episode.metadata.regular_hosts.map((host, index: number) => (
                       <React.Fragment key={host.id || host.slug}>
                         <div className='flex items-center gap-2'>
                           <HostLink
@@ -340,7 +346,7 @@ async function EpisodeDetails({ episode }: { episode: EpisodeObject }) {
               {episode.metadata.takeovers?.length > 0 && (
                 <>
                   <div className='flex flex-row flex-wrap items-center gap-1'>
-                    {episode.metadata.takeovers.map((takeover: any, index: number) => (
+                    {episode.metadata.takeovers.map((takeover, index: number) => (
                       <React.Fragment key={takeover.id || takeover.slug}>
                         <div className='flex items-center gap-2'>
                           <TakeoverLink

@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     }
 
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-      apiVersion: '2025-01-27.acacia' as any,
+      apiVersion: '2025-01-27.acacia' as Stripe.LatestApiVersion,
     });
 
     let body;
@@ -91,9 +91,10 @@ export async function POST(request: NextRequest) {
 
     console.log('Checkout session created successfully:', session.id);
     return NextResponse.json({ url: session.url });
-  } catch (error: any) {
+  } catch (cause) {
+    const error = cause instanceof Error ? cause : new Error('Failed to create checkout session');
     console.error('Error creating checkout session:', error);
-    console.error('Error details:', error.message, error.type);
+    console.error('Error details:', error.message);
     return NextResponse.json(
       {
         error: error.message || 'Failed to create checkout session',

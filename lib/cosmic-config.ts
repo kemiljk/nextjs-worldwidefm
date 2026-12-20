@@ -16,7 +16,7 @@ export interface CategoryObject {
   slug: string;
   title: string;
   type: string;
-  metadata: Record<string, any> | null;
+  metadata: Record<string, unknown> | null;
 }
 
 export interface RadioShowObject {
@@ -52,6 +52,7 @@ export interface RadioShowObject {
 }
 
 export interface GenreObject {
+  name?: string;
   id: string;
   slug: string;
   title: string;
@@ -170,7 +171,7 @@ export interface AuthorObject {
   slug: string;
   title: string;
   type: 'authors';
-  metadata: any;
+  metadata: Record<string, unknown>;
 }
 
 export interface PostObject {
@@ -259,6 +260,7 @@ export interface PostObject {
       value: string;
     };
     tags?: string[];
+    video_url?: string;
     youtube_video?: string;
     youtube_video_thumbnail?: {
       url: string;
@@ -290,7 +292,7 @@ export interface EditorialHomepageObject {
     hero_section?: {
       headline: string;
       subheading: string;
-      hero_image: any;
+      hero_image: CosmicImage | null;
     };
     show_trending_section?: boolean;
   };

@@ -15,7 +15,7 @@ function buildAvailableFilters(categoriesData: unknown[]) {
       content?: string;
       status?: string;
       created_at: string;
-      metadata?: unknown;
+      metadata?: FilterItem['metadata'];
     }>
   )
     .map(cat => ({

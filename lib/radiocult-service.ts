@@ -20,13 +20,13 @@ type CacheKey = string;
 const dataCache = new Map<
   CacheKey,
   {
-    data: any;
+    data: unknown;
     timestamp: number;
   }
 >();
 const CACHE_DURATION = 15 * 60 * 1000; // 15 minutes in milliseconds
 
-function createCacheKey(endpoint: string, params: Record<string, any> = {}): CacheKey {
+function createCacheKey(endpoint: string, params: Record<string, unknown> = {}): CacheKey {
   return `${endpoint}:${JSON.stringify(params)}`;
 }
 
@@ -103,7 +103,7 @@ export interface RadioCultScheduleItem {
   media?: { type: string };
   entity?: string;
   doRecord?: boolean;
-  exceptions?: any;
+  exceptions?: unknown;
   isRecurring?: boolean;
   created?: string;
   rrule?: string;
@@ -244,12 +244,17 @@ export async function getEvents(
   const cached = dataCache.get(cacheKey);
 
   if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data;
+    return cached.data as { events: RadioCultEvent[]; total: number };
   }
 
   try {
     // Pass noCache when forceRefresh is true to bypass all caching
-    const data = await fetchFromRadioCult<any>(endpoint, {}, false, forceRefresh);
+    const data = await fetchFromRadioCult<{
+      events?: RadioCultEvent[];
+      schedules?: RadioCultScheduleItem[];
+      schedule?: RadioCultScheduleItem[];
+      total?: number;
+    }>(endpoint, {}, false, forceRefresh);
 
     // Different endpoints have different response formats
     let events: RadioCultEvent[] = [];
@@ -320,7 +325,7 @@ export async function getEventBySlug(slug: string): Promise<RadioCultEvent | nul
     const cached = dataCache.get(cacheKey);
 
     if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-      return cached.data;
+      return cached.data as RadioCultEvent | null;
     }
 
     const response = await fetch(`${RADIOCULT_API_BASE_URL}${endpoint}`, {
@@ -469,7 +474,7 @@ export async function getTags(forceRefresh = false, useSecretKey = false): Promi
   const cached = dataCache.get(cacheKey);
 
   if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data;
+    return cached.data as RadioCultTag[];
   }
 
   try {
@@ -510,7 +515,7 @@ export async function findMatchingShow(
   const cached = dataCache.get(cacheKey);
 
   if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-    return cached.data;
+    return cached.data as RadioShowObject | null;
   }
 
   try {

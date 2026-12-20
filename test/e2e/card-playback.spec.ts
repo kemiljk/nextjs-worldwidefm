@@ -2,7 +2,7 @@ import { expect, test } from './returning-visitor';
 
 test('compact homepage cards keep navigation and archive playback working', async ({ page }) => {
   await page.addInitScript(() => {
-    (window as any).io = () => ({ on() {}, disconnect() {} });
+    window.io = () => ({ on() {}, disconnect() {} });
   });
   await page.route('**/api/live/current', route =>
     route.fulfill({ json: { success: true, currentEvent: null, scheduleShow: null } })
@@ -38,7 +38,7 @@ test('interactive episode browsing uses the server without browser Cosmic reads'
     if (/api\.cosmicjs\.com/.test(request.url())) cosmicReads.push(request.url());
   });
   await page.addInitScript(() => {
-    (window as any).io = () => ({ on() {}, disconnect() {} });
+    window.io = () => ({ on() {}, disconnect() {} });
   });
   await page.route('**/api/live/current', route =>
     route.fulfill({ json: { success: true, currentEvent: null, scheduleShow: null } })

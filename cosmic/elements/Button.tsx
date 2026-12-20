@@ -39,7 +39,7 @@ const buttonVariants = cva(
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
-  renderAs?: string;
+  renderAs?: React.ElementType;
   iconRight?: React.ReactElement;
   href?: string;
   target?: string;
@@ -62,23 +62,19 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ) => {
     if (asChild) {
       return (
-        <Slot
-          className={cn(buttonVariants({ variant, size, className }))}
-          ref={ref}
-          {...(props as any)}
-        >
+        <Slot className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props}>
           {props.children}
         </Slot>
       );
     }
 
-    const Tag: any = href ? 'a' : (renderAs as any);
+    const Tag: React.ElementType = href ? 'a' : renderAs;
 
     return (
       <Tag
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        {...(props as any)}
+        {...props}
         {...(Tag === 'a' ? { href, target } : {})}
       >
         {props.children}

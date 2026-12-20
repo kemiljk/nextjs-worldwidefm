@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import { GenreDropdown } from '@/components/genre-dropdown';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
@@ -9,18 +10,18 @@ import { fetchShowsByGenre } from '@/lib/actions/genre-selector';
 import { ShowsGridSkeleton } from '@/components/shows-grid-skeleton';
 
 interface GenreSelectorProps {
-  shows: any[]; // Episodes from Cosmic
+  shows: ShowCardSource[]; // Episodes from Cosmic
   title?: string;
-  randomShowsByGenre?: Record<string, any>; // Pre-selected random shows per genre (genre title -> show)
+  randomShowsByGenre?: Record<string, ShowCardSource>; // Pre-selected random shows per genre (genre title -> show)
   allCanonicalGenres?: Array<{ id: string; slug: string; title: string }>; // All genres from Cosmic
 }
 
 // Helper function to extract genres from episodes
-function getEpisodeGenres(episode: any): string[] {
+function getEpisodeGenres(episode: ShowCardSource): string[] {
   const genres = episode.genres || episode.enhanced_genres || episode.metadata?.genres || [];
   return genres
-    .map((genre: any) => genre.title || genre.name)
-    .filter(Boolean)
+    .map(genre => genre.title || genre.name)
+    .filter((name): name is string => !!name)
     .filter((name: string) => name.toLowerCase() !== 'worldwide fm');
 }
 
@@ -50,10 +51,10 @@ export default function GenreSelector({
   const searchParams = useSearchParams();
   const selectedGenre = searchParams.get('genre');
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [genreShows, setGenreShows] = useState<any[]>([]);
+  const [genreShows, setGenreShows] = useState<ShowCardSource[]>([]);
   const [isLoadingGenre, setIsLoadingGenre] = useState(false);
   const [isEmpty, setIsEmpty] = useState(false);
-  const genreCacheRef = useRef<Map<string, any[]>>(new Map());
+  const genreCacheRef = useRef<Map<string, ShowCardSource[]>>(new Map());
   const plausible = usePlausible();
 
   // Get unique genres and their counts
@@ -192,14 +193,14 @@ export default function GenreSelector({
       return genreShows.slice(0, 10);
     }
 
-    const uniqueShowMap = new Map<string, any>();
+    const uniqueShowMap = new Map<string, ShowCardSource>();
     const usedShowIds = new Set<string>();
 
     // Try to get one unique show for each top genre until we have 10
     for (const genre of topGenres) {
       if (uniqueShowMap.size >= 10) break;
 
-      let show = randomShowsByGenre[genre];
+      let show: ShowCardSource | undefined = randomShowsByGenre[genre];
 
       // If no preloaded random show or it's already used, try to find another one from recent shows
       if (!show || usedShowIds.has(show.id || show.slug)) {
@@ -271,7 +272,7 @@ export default function GenreSelector({
         </div>
       ) : (
         <div className='grid grid-cols-2 md:grid-cols-5 gap-3 w-full h-auto'>
-          {displayedShows.map((episode: any, index: number) => (
+          {displayedShows.map((episode, index: number) => (
             <div
               key={`${episode.id || episode.slug}-${index}`}
               className={`

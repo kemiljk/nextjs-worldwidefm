@@ -71,7 +71,7 @@ export async function signUp(formData: FormData) {
         })
         .props(['metadata'])
         .depth(0);
-    } catch (err) {
+    } catch {
       // User does not exist
     }
 
@@ -179,7 +179,7 @@ export async function login(formData: FormData) {
   }
 }
 
-function publicMemberRecord<T extends { metadata?: Record<string, any> }>(object: T): T {
+function publicMemberRecord<T extends { metadata?: Record<string, unknown> }>(object: T): T {
   const metadata = { ...(object.metadata || {}) };
   delete metadata.password;
   delete metadata.verification_code;
@@ -252,7 +252,7 @@ export async function updateUserProfile(userId: string, formData: FormData) {
       .props(['metadata'])
       .depth(0);
 
-    const metadata: any = {
+    const metadata: Record<string, unknown> = {
       first_name: firstName,
       last_name: lastName,
       email: email,
@@ -308,7 +308,7 @@ export async function updateUserProfile(userId: string, formData: FormData) {
 
     const updates: {
       title: string;
-      metadata: any;
+      metadata: Record<string, unknown>;
       thumbnail?: string;
     } = {
       title: `${firstName} ${lastName}`,
@@ -548,7 +548,7 @@ async function manageFavourites<T extends { id: string }>(
       if (exists) return { success: true, data: publicMemberRecord(user) };
       updated = [...current, item.id];
     } else {
-      updated = current.filter((existing: any) => {
+      updated = current.filter((existing: string | { id: string; _id?: string }) => {
         const existingId = typeof existing === 'string' ? existing : existing?.id || existing?._id;
         return existingId !== item.id;
       });
@@ -576,20 +576,20 @@ async function manageFavourites<T extends { id: string }>(
   }
 }
 
-export async function addFavouriteGenre(userId: string, genre: GenreObject) {
+export async function addFavouriteGenre(userId: string, genre: { id: string }) {
   return manageFavourites(userId, genre, 'favourite_genres', 'add');
 }
 
 export async function removeFavouriteGenre(userId: string, genreId: string) {
-  return manageFavourites(userId, { id: genreId } as GenreObject, 'favourite_genres', 'remove');
+  return manageFavourites(userId, { id: genreId }, 'favourite_genres', 'remove');
 }
 
-export async function addFavouriteHost(userId: string, host: HostObject) {
+export async function addFavouriteHost(userId: string, host: { id: string }) {
   return manageFavourites(userId, host, 'favourite_hosts', 'add');
 }
 
 export async function removeFavouriteHost(userId: string, hostId: string) {
-  return manageFavourites(userId, { id: hostId } as HostObject, 'favourite_hosts', 'remove');
+  return manageFavourites(userId, { id: hostId }, 'favourite_hosts', 'remove');
 }
 
 async function manageMultipleFavourites<T extends { id: string }>(
@@ -624,9 +624,9 @@ async function manageMultipleFavourites<T extends { id: string }>(
       const itemIdsToRemove = new Set(
         items.map(item => (typeof item === 'string' ? item : item.id))
       );
-      updated = current.filter((existing: any) => {
+      updated = current.filter((existing: string | { id: string; _id?: string }) => {
         const existingId = typeof existing === 'string' ? existing : existing?.id || existing?._id;
-        return !itemIdsToRemove.has(existingId);
+        return !existingId || !itemIdsToRemove.has(existingId);
       });
     }
 
@@ -788,110 +788,6 @@ export async function setEpisodeReminder(episodeId: string, enabled: boolean) {
   }
 }
 
-async function getShowsByGenre(genreId: string, limit = 4): Promise<any[]> {
-  try {
-    const cosmicResponse = await cosmic.objects
-      .find({
-        type: 'episode',
-        'metadata.genres': genreId,
-      })
-      .props('id,slug,title,type,metadata,created_at,modified_at')
-      .depth(1)
-      .limit(limit)
-      .sort('-metadata.broadcast_date')
-      .status('published');
-
-    return (cosmicResponse.objects || []).map((show: any) => ({
-      ...show,
-      key: show.slug || show.id,
-      name: show.title || 'Untitled Show',
-      url: `/episode/${show.slug || show.id}`,
-      pictures: {
-        large:
-          show.metadata?.external_image_url ||
-          show.metadata?.image?.imgix_url ||
-          '/image-placeholder.png',
-        extra_large:
-          show.metadata?.external_image_url ||
-          show.metadata?.image?.imgix_url ||
-          '/image-placeholder.png',
-      },
-      enhanced_image:
-        show.metadata?.external_image_url ||
-        show.metadata?.image?.imgix_url ||
-        '/image-placeholder.png',
-      created_time: show.metadata?.broadcast_date || show.created_at,
-      broadcast_date: show.metadata?.broadcast_date || show.created_at,
-      tags: (show.metadata?.genres || []).map((genre: any) => ({
-        name: genre.title || genre.name || 'Unknown Genre',
-        title: genre.title || genre.name || 'Unknown Genre',
-      })),
-      enhanced_genres: show.metadata?.genres || [],
-      user: { name: show.metadata?.regular_hosts?.[0]?.title || 'Worldwide FM' },
-      host: show.metadata?.regular_hosts?.[0]?.title || 'Worldwide FM',
-      location: show.metadata?.locations?.[0] || null,
-      __source: 'episode' as const,
-    }));
-  } catch (error: any) {
-    if (error.status !== 404) {
-      console.error('Error fetching shows by genre:', error);
-    }
-    return [];
-  }
-}
-
-async function getShowsByHost(hostId: string, limit = 4): Promise<any[]> {
-  try {
-    const cosmicResponse = await cosmic.objects
-      .find({
-        type: 'episode',
-        'metadata.regular_hosts': hostId,
-      })
-      .props('id,slug,title,type,metadata,created_at,modified_at')
-      .depth(1)
-      .limit(limit)
-      .sort('-metadata.broadcast_date')
-      .status('published');
-
-    return (cosmicResponse.objects || []).map((show: any) => ({
-      ...show,
-      key: show.slug,
-      name: show.title,
-      url: `/episode/${show.slug}`,
-      pictures: {
-        large:
-          show.metadata?.external_image_url ||
-          show.metadata?.image?.imgix_url ||
-          '/image-placeholder.png',
-        extra_large:
-          show.metadata?.external_image_url ||
-          show.metadata?.image?.imgix_url ||
-          '/image-placeholder.png',
-      },
-      enhanced_image:
-        show.metadata?.external_image_url ||
-        show.metadata?.image?.imgix_url ||
-        '/image-placeholder.png',
-      created_time: show.metadata?.broadcast_date || show.created_at,
-      broadcast_date: show.metadata?.broadcast_date || show.created_at,
-      tags: (show.metadata?.genres || []).map((genre: any) => ({
-        name: genre.title || genre.name,
-        title: genre.title || genre.name,
-      })),
-      enhanced_genres: show.metadata?.genres || [],
-      user: { name: show.metadata?.regular_hosts?.[0]?.title || 'Worldwide FM' },
-      host: show.metadata?.regular_hosts?.[0]?.title || 'Worldwide FM',
-      location: show.metadata?.locations?.[0] || null,
-      __source: 'episode' as const,
-    }));
-  } catch (error: any) {
-    if (error.status !== 404) {
-      console.error('Error fetching shows by host:', error);
-    }
-    return [];
-  }
-}
-
 export async function getDashboardOptions() {
   const [genresRes, hostsRes] = await Promise.all([
     cosmic.objects
@@ -913,7 +809,7 @@ export async function getDashboardOptions() {
 
   let canonicalGenres: { slug: string; title: string; id: string }[] = [];
   try {
-    canonicalGenres = (await getCanonicalGenres()) as any;
+    canonicalGenres = await getCanonicalGenres();
   } catch (error) {
     console.error('Error fetching canonical genres:', error);
   }
@@ -931,16 +827,16 @@ export async function getDashboardData(userId: string) {
     const optionsData = await getDashboardOptions();
 
     const favouriteGenres = (userData.metadata?.favourite_genres || [])
-      .map((g: any) => {
+      .map((g: string | GenreObject) => {
         if (typeof g !== 'string') return g;
-        return optionsData.allGenres.find((ag: any) => ag.id === g);
+        return optionsData.allGenres.find(ag => ag.id === g);
       })
       .filter(Boolean);
 
     const favouriteHosts = (userData.metadata?.favourite_hosts || [])
-      .map((h: any) => {
+      .map((h: string | HostObject) => {
         if (typeof h !== 'string') return h;
-        return optionsData.allHosts.find((ah: any) => ah.id === h);
+        return optionsData.allHosts.find(ah => ah.id === h);
       })
       .filter(Boolean);
 

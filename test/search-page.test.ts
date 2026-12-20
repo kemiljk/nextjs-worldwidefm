@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-let handler: (query: unknown, options: unknown) => Promise<any>;
+let handler: (query: unknown, options: unknown) => Promise<unknown>;
 mock.module('@/lib/cosmic-public', () => ({
   getPublicObjects: (query: unknown, options: unknown) => handler(query, options),
 }));

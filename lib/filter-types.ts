@@ -5,7 +5,11 @@ export interface FilterItem {
   content?: string;
   type?: string;
   status?: string;
-  metadata?: any;
+  metadata?: null | {
+    description?: string | null;
+    image?: { url: string; imgix_url: string } | null;
+  };
+
   created_at?: string;
   modified_at?: string;
   published_at?: string;

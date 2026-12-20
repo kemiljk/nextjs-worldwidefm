@@ -1,4 +1,5 @@
 'use client';
+import type { EpisodeObject as Episode } from '@/lib/cosmic-types';
 
 import { useEffect, useState } from 'react';
 import { ShowCard } from '@/components/ui/show-card';
@@ -9,21 +10,6 @@ interface ForYouClientProps {
   favoriteHostIds: string[];
   limit?: number;
   title?: string;
-}
-
-interface Episode {
-  id: string;
-  slug: string;
-  title?: string;
-  metadata?: {
-    broadcast_date?: string;
-    player?: string;
-    image?: { imgix_url?: string };
-    external_image_url?: string;
-    genres?: any[];
-    regular_hosts?: any[];
-  };
-  created_at?: string;
 }
 
 export function ForYouClient({
@@ -101,7 +87,7 @@ export function ForYouClient({
       {title && <h2 className='text-h8 md:text-h7 font-bold mb-4 tracking-tight'>{title}</h2>}
       <div className='grid grid-cols-2 md:grid-cols-5 gap-3 w-full h-auto'>
         {episodes.map(episode => {
-          const transformed = transformShowToViewData(episode as any);
+          const transformed = transformShowToViewData(episode);
           return (
             <ShowCard
               key={episode.id || episode.slug}

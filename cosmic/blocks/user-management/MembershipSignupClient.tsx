@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+
 import { useAuth } from '@/cosmic/blocks/user-management/AuthContext';
 import { Button } from '@/cosmic/elements/Button';
 import { Input } from '@/cosmic/elements/Input';
 import { Label } from '@/cosmic/elements/Label';
-import { Loader2, CheckCircle } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { usePlausible } from 'next-plausible';
 
 interface MembershipSignupClientProps {
@@ -17,11 +17,11 @@ interface MembershipSignupClientProps {
 
 export default function MembershipSignupClient({ heading, body }: MembershipSignupClientProps) {
   const { user, isLoading } = useAuth();
-  const router = useRouter();
+
   const plausible = usePlausible();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState('');
-  const [isComplete, setIsComplete] = useState(false);
+
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({
     email: '',
@@ -44,41 +44,6 @@ export default function MembershipSignupClient({ heading, body }: MembershipSign
     return (
       <div className='flex w-screen min-h-screen items-center justify-center'>
         <Loader2 className='size-8 animate-spin text-white' />
-      </div>
-    );
-  }
-
-  if (isComplete) {
-    return (
-      <div className='w-screen min-h-screen flex items-center justify-center relative overflow-hidden'>
-        <div className='absolute inset-0 bg-soul-200' />
-        <div
-          className='absolute inset-0 bg-linear-to-b from-white via-white/0 to-white'
-          style={{ mixBlendMode: 'hue' }}
-        />
-        <div
-          className='absolute inset-0'
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
-            backgroundSize: '50px 50px',
-            mixBlendMode: 'multiply',
-          }}
-        />
-        <div className='relative z-10 text-center px-5 max-w-4xl mx-auto'>
-          <CheckCircle className='mx-auto size-16 text-white mb-4' />
-          <h2 className='font-display uppercase text-4xl sm:text-5xl font-bold tracking-tight mb-6 text-white'>
-            Welcome to Worldwide FM!
-          </h2>
-          <p className='text-white/90 text-lg mb-8 max-w-2xl mx-auto'>
-            Your membership subscription is being processed. You'll receive a confirmation email
-            shortly.
-          </p>
-          <Link href='/dashboard'>
-            <Button className='bg-almostblack text-white hover:bg-almostblack/90'>
-              Go to Dashboard
-            </Button>
-          </Link>
-        </div>
       </div>
     );
   }
@@ -169,15 +134,18 @@ export default function MembershipSignupClient({ heading, body }: MembershipSign
         setError('No checkout URL returned from server');
         setIsProcessing(false);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Membership signup error:', err);
       plausible('Membership Signup Error', {
         props: {
-          error: err.message || 'Network error',
+          error: (err instanceof Error && err.message) || 'Network error',
           stage: 'network',
         },
       });
-      setError(err.message || 'Network error. Please check your connection and try again.');
+      setError(
+        (err instanceof Error && err.message) ||
+          'Network error. Please check your connection and try again.'
+      );
       setIsProcessing(false);
     }
   };

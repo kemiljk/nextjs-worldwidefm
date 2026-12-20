@@ -38,7 +38,7 @@ export default function EditorialCategorySection({ title, posts }: EditorialCate
             {posts.map((post, index) => {
               const thumbnailUrl = getPostThumbnail(post);
               const categories = (post.metadata?.categories || [])
-                .map((cat: any) => {
+                .map(cat => {
                   if (typeof cat === 'string') return null;
                   if (cat && typeof cat === 'object' && typeof cat.title === 'string') {
                     return cat;
@@ -63,7 +63,7 @@ export default function EditorialCategorySection({ title, posts }: EditorialCate
                           />
                           {categories.length > 0 && (
                             <div className='absolute top-3 left-3 flex flex-wrap gap-1'>
-                              {categories.map((cat: any) =>
+                              {categories.map(cat =>
                                 cat ? (
                                   <GenreTag key={cat.id} className='border-white text-white'>
                                     {cat.title}

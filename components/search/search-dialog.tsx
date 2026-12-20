@@ -30,6 +30,20 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SEARCH_INITIAL_SIZE, SEARCH_PAGE_SIZE } from '@/lib/search-query';
 import styles from './search-dialog.module.css';
 
+type SearchFacet = { id: string; title: string; slug: string };
+type SearchResult = {
+  id: string;
+  slug: string;
+  title: string;
+  created_at: string;
+  metadata?: {
+    broadcast_date?: string;
+    date?: string;
+    genres?: SearchFacet[];
+    categories?: SearchFacet[];
+    hosts?: SearchFacet[];
+  };
+};
 interface SearchDialogProps {
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   open: boolean;
@@ -62,7 +76,7 @@ async function fetchSearchPage(
   });
   if (!response.ok) throw new Error('Search is temporarily unavailable. Please try again.');
   return response.json() as Promise<{
-    results: any[];
+    results: SearchResult[];
     hasNext: boolean;
     nextCursor: string | null;
   }>;
@@ -72,22 +86,26 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm, 150);
-  const [results, setResults] = useState<any[]>([]);
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasNext, setHasNext] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [availableTypes, setAvailableTypes] = useState<string[]>([
+  const [availableTypes] = useState<string[]>([
     'hosts-series',
     'episodes',
     'posts',
     'videos',
     'takeovers',
   ]);
-  const [canonicalGenres, setCanonicalGenres] = useState<any[]>([]);
-  const [availableFilters, setAvailableFilters] = useState<any>({
+  const [canonicalGenres, setCanonicalGenres] = useState<SearchFacet[]>([]);
+  const [availableFilters, setAvailableFilters] = useState<{
+    genres: SearchFacet[];
+    locations: SearchFacet[];
+    hosts: SearchFacet[];
+  }>({
     genres: [],
     hosts: [],
     locations: [],
@@ -127,7 +145,10 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
   const dialogRef = useRef<HTMLDivElement>(null);
   const requestIdRef = useRef<number>(0);
   const resultsCacheRef = useRef<
-    Map<string, { results: any[]; hasNext: boolean; nextCursor: string | null; cachedAt: number }>
+    Map<
+      string,
+      { results: SearchResult[]; hasNext: boolean; nextCursor: string | null; cachedAt: number }
+    >
   >(new Map());
   const controllerRef = useRef<AbortController | null>(null);
   const loadingMoreRef = useRef(false);
@@ -528,7 +549,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                               Location
                             </label>
                             <Combobox
-                              options={availableFilters.locations.map((location: any) => ({
+                              options={availableFilters.locations.map(location => ({
                                 value: location.id,
                                 label: location.title.toUpperCase(),
                               }))}
@@ -549,7 +570,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                                 Hosts
                               </label>
                               <Combobox
-                                options={availableFilters.hosts.map((host: any) => ({
+                                options={availableFilters.hosts.map(host => ({
                                   value: host.id,
                                   label: host.title.toUpperCase(),
                                 }))}
@@ -594,7 +615,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                           })}
                           {selectedLocations.map(locationId => {
                             const location = availableFilters.locations?.find(
-                              (l: any) => l.id === locationId
+                              l => l.id === locationId
                             );
                             return location ? (
                               <button
@@ -615,7 +636,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                             ) : null;
                           })}
                           {selectedHosts.map(hostId => {
-                            const host = availableFilters.hosts?.find((h: any) => h.id === hostId);
+                            const host = availableFilters.hosts?.find(h => h.id === hostId);
                             return host ? (
                               <button
                                 key={`host-${hostId}`}
@@ -757,7 +778,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                               </h3>
                               {(genres || categories || hosts) && (
                                 <div className='flex flex-row flex-wrap gap-1 mt-1'>
-                                  {genres?.map((genre: any) => (
+                                  {genres?.map(genre => (
                                     <Badge
                                       key={genre.id}
                                       variant='outline'
@@ -766,7 +787,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                                       {genre.title}
                                     </Badge>
                                   ))}
-                                  {categories?.map((category: any) => (
+                                  {categories?.map(category => (
                                     <Badge
                                       key={category.id}
                                       variant='outline'
@@ -775,7 +796,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                                       {category.title}
                                     </Badge>
                                   ))}
-                                  {hosts?.map((host: any) => (
+                                  {hosts?.map(host => (
                                     <Badge
                                       key={host.id}
                                       variant='outline'
@@ -806,7 +827,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                                 </h3>
                                 {(genres || categories || hosts) && (
                                   <div className='flex flex-row flex-wrap gap-1 shrink-0'>
-                                    {genres?.map((genre: any) => (
+                                    {genres?.map(genre => (
                                       <Badge
                                         key={genre.id}
                                         variant='outline'
@@ -815,7 +836,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                                         {genre.title}
                                       </Badge>
                                     ))}
-                                    {categories?.map((category: any) => (
+                                    {categories?.map(category => (
                                       <Badge
                                         key={category.id}
                                         variant='outline'
@@ -824,7 +845,7 @@ export default function SearchDialog({ open, onOpenChange, triggerRef }: SearchD
                                         {category.title}
                                       </Badge>
                                     ))}
-                                    {hosts?.map((host: any) => (
+                                    {hosts?.map(host => (
                                       <Badge
                                         key={host.id}
                                         variant='outline'

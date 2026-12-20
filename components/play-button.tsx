@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import { Button } from '@/components/ui/button';
 import { Play, Pause } from 'lucide-react';
@@ -8,7 +9,7 @@ import { usePlausible } from 'next-plausible';
 
 interface PlayButtonProps {
   label?: boolean;
-  show: any;
+  show: ShowCardSource;
   variant?: 'default' | 'secondary' | 'ghost' | 'link' | 'destructive';
   size?: 'default' | 'sm' | 'lg' | 'icon';
   className?: string;

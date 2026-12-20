@@ -26,7 +26,7 @@ export async function getCosmicTakeovers(): Promise<CosmicTakeover[]> {
       throw new Error('Invalid response format from Cosmic API');
     }
 
-    return response.objects.map((takeover: any) => ({
+    return response.objects.map(takeover => ({
       id: takeover.id,
       slug: takeover.slug,
       title: takeover.title,

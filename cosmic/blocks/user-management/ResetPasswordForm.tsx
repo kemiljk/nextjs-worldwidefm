@@ -9,7 +9,7 @@ import { Label } from '@/cosmic/elements/Label';
 
 interface ResetPasswordFormProps {
   token: string;
-  onSubmit: (token: string, formData: FormData) => Promise<any>;
+  onSubmit: typeof import('./actions').resetPassword;
 }
 
 export default function ResetPasswordForm({ token, onSubmit }: ResetPasswordFormProps) {
@@ -40,8 +40,8 @@ export default function ResetPasswordForm({ token, onSubmit }: ResetPasswordForm
       }
 
       router.push('/login?success=Password reset successful. Please login with your new password.');
-    } catch (err: any) {
-      setError(err.message || 'An error occurred');
+    } catch (err) {
+      setError((err instanceof Error && err.message) || 'An error occurred');
     } finally {
       setIsLoading(false);
     }

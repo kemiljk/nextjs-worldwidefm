@@ -128,7 +128,7 @@ test('758440a — card projections preserve artwork priority without leaking pri
       mixcloud_submission_notes: 'private',
     };
     expect(resolveEpisodeImage(metadata)).toBe(urls.find(Boolean) || '');
-    const card = toShowCardData({ metadata });
+    const card = toShowCardData({ slug: 'show', metadata });
     expect(card.image).toBe(urls.find(Boolean) || '/image-placeholder.png');
     expect(JSON.stringify(card)).not.toContain('private');
   }

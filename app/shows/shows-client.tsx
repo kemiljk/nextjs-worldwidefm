@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
@@ -6,7 +7,7 @@ import { ShowsGrid } from '../../components/shows-grid';
 import { Loader, X } from 'lucide-react';
 import { getPublicEpisodeCards as getEpisodesForShows } from '@/lib/actions/public-episode-cards';
 import { getRegularHosts, getTakeovers } from '@/lib/actions/shows';
-import { toShowCardData as transformShowToViewData } from '@/lib/show-card-data';
+
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { CanonicalGenre } from '@/lib/get-canonical-genres';
@@ -18,7 +19,7 @@ import { ShowsGridSkeleton } from '@/components/shows-grid-skeleton';
 interface ShowsClientProps {
   canonicalGenres: CanonicalGenre[];
   availableFilters: AvailableFiltersType;
-  initialShows?: any[];
+  initialShows?: ShowCardSource[];
   initialHasNext?: boolean;
 }
 
@@ -31,7 +32,7 @@ export default function ShowsClient({
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const [shows, setShows] = useState<any[]>(initialShows);
+  const [shows, setShows] = useState<ShowCardSource[]>(initialShows);
   const [hasNext, setHasNext] = useState(initialHasNext);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(false);
@@ -84,7 +85,7 @@ export default function ShowsClient({
           let response;
 
           if (activeType === 'hosts-series') {
-            const hostParams: any = {
+            const hostParams: NonNullable<Parameters<typeof getRegularHosts>[0]> = {
               limit: PAGE_SIZE,
               offset: 0,
             };
@@ -103,7 +104,7 @@ export default function ShowsClient({
 
             response = await getRegularHosts(hostParams);
           } else if (activeType === 'takeovers') {
-            const takeoverParams: any = {
+            const takeoverParams: NonNullable<Parameters<typeof getTakeovers>[0]> = {
               limit: PAGE_SIZE,
               offset: 0,
             };
@@ -118,7 +119,7 @@ export default function ShowsClient({
 
             response = await getTakeovers(takeoverParams);
           } else {
-            const episodeParams: any = {
+            const episodeParams: NonNullable<Parameters<typeof getEpisodesForShows>[0]> = {
               searchTerm,
               limit: PAGE_SIZE,
               offset: 0,
@@ -137,33 +138,8 @@ export default function ShowsClient({
 
           if (!isMounted) return;
 
-          if (activeType === 'all' || activeType === 'episodes') {
-            const shows = (response as any).shows || [];
-            const transformedShows = shows.map((show: any) => {
-              const transformed = transformShowToViewData(show);
-              return {
-                ...transformed,
-                key: transformed.slug, // Add key for media player identification
-              };
-            });
-            setShows(transformedShows);
-          } else if (activeType === 'hosts-series') {
-            const shows = (response as any).shows || [];
-            const transformedHosts = shows.map((host: any) => ({
-              ...host,
-              key: host.slug, // Add key for media player identification
-            }));
-            setShows(transformedHosts);
-          } else if (activeType === 'takeovers') {
-            const shows = (response as any).shows || [];
-            const transformedTakeovers = shows.map((takeover: any) => ({
-              ...takeover,
-              key: takeover.slug, // Add key for media player identification
-            }));
-            setShows(transformedTakeovers);
-          }
-
-          const hasNext = Array.isArray(response) ? false : response.hasNext;
+          setShows(response.shows.map(show => ({ ...show, key: show.slug })));
+          const hasNext = response.hasNext;
           setHasNext(hasNext);
           setIsLoadingMore(false);
           setIsInitialLoading(false);
@@ -203,7 +179,7 @@ export default function ShowsClient({
       let response;
 
       if (activeType === 'hosts-series') {
-        const hostParams: any = {
+        const hostParams: NonNullable<Parameters<typeof getRegularHosts>[0]> = {
           limit: PAGE_SIZE,
           offset: nextOffset,
         };
@@ -222,7 +198,7 @@ export default function ShowsClient({
 
         response = await getRegularHosts(hostParams);
       } else if (activeType === 'takeovers') {
-        const takeoverParams: any = {
+        const takeoverParams: NonNullable<Parameters<typeof getTakeovers>[0]> = {
           limit: PAGE_SIZE,
           offset: nextOffset,
         };
@@ -237,7 +213,7 @@ export default function ShowsClient({
 
         response = await getTakeovers(takeoverParams);
       } else {
-        const episodeParams: any = {
+        const episodeParams: NonNullable<Parameters<typeof getEpisodesForShows>[0]> = {
           searchTerm,
           limit: PAGE_SIZE,
           offset: nextOffset,
@@ -258,31 +234,8 @@ export default function ShowsClient({
         const existing = new Set(prev.map(s => s.id || s.slug));
         const merged = [...prev];
 
-        let newShows: any[] = [];
-        if (activeType === 'all' || activeType === 'episodes') {
-          const shows = (response as any).shows || [];
-          newShows = shows.map((s: any) => {
-            const transformed = transformShowToViewData(s);
-            return {
-              ...transformed,
-              key: transformed.slug, // Add key for media player identification
-            };
-          });
-        } else if (activeType === 'hosts-series') {
-          const shows = (response as any).shows || [];
-          newShows = shows.map((host: any) => ({
-            ...host,
-            key: host.slug, // Add key for media player identification
-          }));
-        } else if (activeType === 'takeovers') {
-          const shows = (response as any).shows || [];
-          newShows = shows.map((takeover: any) => ({
-            ...takeover,
-            key: takeover.slug, // Add key for media player identification
-          }));
-        }
-
-        newShows.forEach((s: any) => {
+        response.shows.forEach(show => {
+          const s = { ...show, key: show.slug };
           const key = s.id || s.slug;
           if (!existing.has(key)) {
             merged.push(s);
@@ -308,62 +261,6 @@ export default function ShowsClient({
     searchTerm,
     letterParam,
   ]);
-
-  function mapShowToCanonicalGenres(show: any): string[] {
-    const genres = show.genres || show.enhanced_genres || [];
-    return canonicalGenres
-      .filter(genre =>
-        genres.some((showGenre: any) => {
-          const genreName =
-            showGenre.title?.toLowerCase() ||
-            showGenre.slug?.toLowerCase() ||
-            showGenre.name?.toLowerCase() ||
-            '';
-          return genre.slug.toLowerCase() === genreName || genre.title.toLowerCase() === genreName;
-        })
-      )
-      .map(genre => genre.slug);
-  }
-
-  function mapShowToAvailableHosts(show: any): string[] {
-    const hosts = show.hosts || show.enhanced_hosts || show.regular_hosts || [];
-    return availableFilters.hosts
-      .filter(availableHost =>
-        hosts.some((showHost: any) => {
-          const showHostName = showHost.name?.toLowerCase() || showHost.title?.toLowerCase() || '';
-          const showHostSlug =
-            showHost.username?.toLowerCase() || showHost.slug?.toLowerCase() || '';
-          const availableHostTitle = availableHost.title.toLowerCase();
-          const availableHostSlug = availableHost.slug.toLowerCase();
-          return (
-            showHostName === availableHostTitle ||
-            showHostSlug === availableHostSlug ||
-            showHostName.includes(availableHostTitle) ||
-            availableHostTitle.includes(showHostName)
-          );
-        })
-      )
-      .map(host => host.slug);
-  }
-
-  function mapShowToAvailableLocations(show: any): string[] {
-    const locations = show.locations || [];
-    return availableFilters.locations
-      .filter(availableLocation =>
-        locations.some((showLocation: any) => {
-          const showLocationName =
-            showLocation.name?.toLowerCase() || showLocation.title?.toLowerCase() || '';
-          const showLocationSlug = showLocation.slug?.toLowerCase() || '';
-          const availableLocationTitle = availableLocation.title.toLowerCase();
-          const availableLocationSlug = availableLocation.slug.toLowerCase();
-          return (
-            showLocationName === availableLocationTitle ||
-            showLocationSlug === availableLocationSlug
-          );
-        })
-      )
-      .map(location => location.slug);
-  }
 
   const handleTypeNavigation = (type: string) => {
     const params = new URLSearchParams(searchParams.toString());

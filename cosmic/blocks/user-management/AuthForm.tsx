@@ -9,7 +9,7 @@ import { Loader2 } from 'lucide-react';
 
 interface AuthFormProps {
   type: 'login' | 'signup';
-  onSubmit?: (data: FormData) => Promise<any>;
+  onSubmit?: (data: FormData) => Promise<unknown>;
 }
 
 export default function AuthForm({ type, onSubmit }: AuthFormProps) {
@@ -33,8 +33,8 @@ export default function AuthForm({ type, onSubmit }: AuthFormProps) {
       } else {
         setError('Submission handler not available.');
       }
-    } catch (err: any) {
-      setError(err.message || 'An error occurred');
+    } catch (err) {
+      setError((err instanceof Error && err.message) || 'An error occurred');
     } finally {
       setIsLoading(false);
     }

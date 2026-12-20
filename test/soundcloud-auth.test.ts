@@ -6,7 +6,7 @@ import {
   soundcloudAccessToken,
 } from '@/lib/soundcloud-auth';
 import { BlobPreconditionFailedError } from '@vercel/blob';
-const records = new Map<string, { value: any; etag: string }>();
+const records = new Map<string, { value: unknown; etag: string }>();
 let version = 0;
 mock.module('@/lib/soundcloud-storage', () => ({
   readRecord: async (path: string) => records.get(path) ?? null,
@@ -64,5 +64,5 @@ it('serializes competing refreshes and persists the replacement before returning
     'access',
   ]);
   expect(exchange).toHaveBeenCalledTimes(1);
-  expect(records.get('oauth/station.json')?.value.refresh).toBe('refresh');
+  expect(records.get('oauth/station.json')?.value).toMatchObject({ refresh: 'refresh' });
 });

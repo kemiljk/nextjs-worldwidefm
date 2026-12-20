@@ -11,11 +11,11 @@ import {
   addFavouriteHost,
   removeFavouriteHost,
 } from '@/cosmic/blocks/user-management/actions';
-import type { GenreObject, HostObject } from '@/lib/cosmic-config';
+
 import { cn } from '@/lib/utils';
 
 interface FavoriteButtonProps {
-  item: GenreObject | HostObject;
+  item: { id: string };
   type: 'genre' | 'host';
   isFavorited: boolean;
   className?: string;
@@ -56,10 +56,10 @@ export function FavoriteButton({
         }
       } else {
         if (type === 'genre') {
-          const result = await addFavouriteGenre(user.id, item as GenreObject);
+          const result = await addFavouriteGenre(user.id, item);
           success = result.success;
         } else {
-          const result = await addFavouriteHost(user.id, item as HostObject);
+          const result = await addFavouriteHost(user.id, item);
           success = result.success;
         }
       }

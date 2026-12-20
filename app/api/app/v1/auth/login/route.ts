@@ -16,7 +16,8 @@ export async function POST(request: Request) {
   if (result.status === 'unverified') {
     return appError('Please verify your email address before signing in.', 403);
   }
-  if (result.status !== 'ok') return appError('Invalid email or password.', 401);
+  if (result.status !== 'ok' || typeof result.user.metadata.password !== 'string')
+    return appError('Invalid email or password.', 401);
 
   const token = await createMemberSession(result.user.id, result.user.metadata.password);
   return appJson({ token, user: toAppUser(result.user) });

@@ -1,12 +1,13 @@
+import type { ShowCardSource } from '@/lib/show-card-data';
 import { ShowCard } from '@/components/ui/show-card';
 import { FeaturedCard } from '../featured-card';
 
 interface ArchiveSectionProps {
-  shows: any[];
+  shows: ShowCardSource[];
   className?: string;
 }
 
-export default function ArchiveSection({ shows, className }: ArchiveSectionProps) {
+export default function ArchiveSection({ shows }: ArchiveSectionProps) {
   const firstShow = shows[0];
   const nextFourShows = shows.slice(1, 5);
   return (

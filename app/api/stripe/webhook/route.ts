@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     }
 
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-      apiVersion: '2025-01-27.acacia' as any,
+      apiVersion: '2025-01-27.acacia' as Stripe.LatestApiVersion,
     });
 
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -20,9 +20,9 @@ export async function POST(request: NextRequest) {
     let signature: string | null = null;
     try {
       signature = request.headers.get('stripe-signature');
-    } catch (err: any) {
+    } catch (err) {
       if (
-        err &&
+        err instanceof Error &&
         typeof err.message === 'string' &&
         err.message.toLowerCase().includes('prerender')
       ) {
@@ -172,7 +172,8 @@ async function handleSubscriptionCreated(subscription: Stripe.Subscription) {
   console.log('Processing customer.subscription.created:', subscription.id);
 
   const customerId = subscription.customer as string;
-  const currentPeriodEnd = (subscription as any).current_period_end;
+  const currentPeriodEnd = (subscription as Stripe.Subscription & { current_period_end?: number })
+    .current_period_end;
   const subscriptionData = {
     stripe_subscription_id: subscription.id,
     subscription_status: subscription.status,
@@ -235,7 +236,8 @@ async function handleSubscriptionCreated(subscription: Stripe.Subscription) {
 async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
   console.log('Processing customer.subscription.updated:', subscription.id);
 
-  const currentPeriodEnd = (subscription as any).current_period_end;
+  const currentPeriodEnd = (subscription as Stripe.Subscription & { current_period_end?: number })
+    .current_period_end;
   const subscriptionData = {
     subscription_status: subscription.status,
     subscription_current_period_end: currentPeriodEnd
@@ -356,7 +358,8 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
 async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
   console.log('Processing invoice.payment_succeeded:', invoice.id);
 
-  const subscriptionId = (invoice as any).subscription;
+  const subscriptionId = (invoice as Stripe.Invoice & { subscription?: string | null })
+    .subscription;
   if (!subscriptionId) {
     console.log('Invoice has no subscription, skipping');
     return;
@@ -421,7 +424,8 @@ async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
 async function handlePaymentFailed(invoice: Stripe.Invoice) {
   console.log('Processing invoice.payment_failed:', invoice.id);
 
-  const subscriptionId = (invoice as any).subscription;
+  const subscriptionId = (invoice as Stripe.Invoice & { subscription?: string | null })
+    .subscription;
   if (!subscriptionId) {
     console.log('Invoice has no subscription, skipping');
     return;

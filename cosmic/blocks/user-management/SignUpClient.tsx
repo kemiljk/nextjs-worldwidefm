@@ -7,7 +7,11 @@ import { useAuth } from '@/cosmic/blocks/user-management/AuthContext';
 import AuthForm from '@/cosmic/blocks/user-management/AuthForm';
 import { Loader2, CheckCircle } from 'lucide-react';
 
-export default function SignUpClient({ onSubmit }: { onSubmit: any }) {
+export default function SignUpClient({
+  onSubmit,
+}: {
+  onSubmit: typeof import('./actions').signUp;
+}) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [isSignupComplete, setIsSignupComplete] = useState(false);

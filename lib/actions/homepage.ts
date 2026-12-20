@@ -80,8 +80,8 @@ export async function createColouredSections(
     ...new Set(
       colouredSections.flatMap(section =>
         (section.items || [])
-          .filter((item: any) => item.id && !item.metadata)
-          .map((item: any) => item.id as string)
+          .filter(item => item.id && !item.metadata)
+          .map(item => item.id as string)
       )
     ),
   ];
@@ -99,6 +99,6 @@ export async function createColouredSections(
   }
   return colouredSections.map(section => ({
     ...section,
-    items: (section.items || []).map((item: any) => objects.get(item.id) || item),
+    items: (section.items || []).map(item => (item.id && objects.get(item.id)) || item),
   }));
 }

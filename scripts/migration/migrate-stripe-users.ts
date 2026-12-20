@@ -1,4 +1,3 @@
-
 import Stripe from 'stripe';
 import { createBucketClient } from '@cosmicjs/sdk';
 import * as dotenv from 'dotenv';
@@ -11,15 +10,18 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 
 const DRY_RUN = process.env.DRY_RUN !== 'false'; // Default to true for safety
 const OLD_PRODUCT_ID = process.env.OLD_PRODUCT_ID;
-const BATCH_SIZE = 50;
 
 if (!process.env.STRIPE_MIGRATION_KEY) throw new Error('Missing STRIPE_MIGRATION_KEY');
-if (!process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG) throw new Error('Missing NEXT_PUBLIC_COSMIC_BUCKET_SLUG');
-if (!(process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY)) throw new Error('Missing NEXT_PUBLIC_COSMIC_READ_KEY');
+if (!process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG)
+  throw new Error('Missing NEXT_PUBLIC_COSMIC_BUCKET_SLUG');
+if (!(process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY))
+  throw new Error('Missing NEXT_PUBLIC_COSMIC_READ_KEY');
 if (!process.env.COSMIC_WRITE_KEY) throw new Error('Missing COSMIC_WRITE_KEY');
 if (!process.env.RESEND_API_KEY) throw new Error('Missing RESEND_API_KEY');
 
-const stripe = new Stripe(process.env.STRIPE_MIGRATION_KEY, { apiVersion: '2020-08-27' as any });
+const stripe = new Stripe(process.env.STRIPE_MIGRATION_KEY, {
+  apiVersion: '2020-08-27' as Stripe.LatestApiVersion,
+});
 const cosmic = createBucketClient({
   bucketSlug: process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG,
   readKey: (process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY)!,
@@ -43,30 +45,30 @@ async function main() {
       limit: 100,
       expand: ['data.customer', 'data.plan.product'],
     })) {
-      const product = (sub as any).plan.product;
-      const productId = typeof product === 'string' ? product : product.id;
-      
+      const product = (sub as Stripe.Subscription & { plan: Stripe.Plan }).plan.product;
+      const productId = typeof product === 'string' ? product : product?.id;
+
       if (productId === OLD_PRODUCT_ID) {
         subscriptions.push(sub);
       }
     }
-  } catch (e: any) {
+  } catch (e) {
     console.warn('Stripe list failed, falling back to manual search or check error', e);
   }
 
   // NOTE: The above 'for await' iterates ALL subscriptions. This might be slow if there are thousands of non-migrating subs.
-  
+
   console.log(`Found ${subscriptions.length} active subscriptions for product ${OLD_PRODUCT_ID}`);
 
   let successCount = 0;
-  let skipCount = 0;
+  const skipCount = 0;
   let errorCount = 0;
 
   for (const sub of subscriptions) {
     try {
       const customer = sub.customer as Stripe.Customer;
       const email = customer.email;
-      
+
       if (!email) {
         console.warn(`⚠️ Subscription ${sub.id} has no customer email. Skipping.`);
         errorCount++;
@@ -74,24 +76,29 @@ async function main() {
       }
 
       console.log(`\n👤 Processing ${email} (Customer: ${customer.id})...`);
-    
+
       let memberId: string | null = null;
-      
+
       try {
-        const existingMemberRes = await cosmic.objects.findOne({
-          type: 'members',
-          'metadata.stripe_subscription_id': sub.id,
-        }).props('id').depth(0);
-        
+        const existingMemberRes = await cosmic.objects
+          .findOne({
+            type: 'members',
+            'metadata.stripe_subscription_id': sub.id,
+          })
+          .props('id')
+          .depth(0);
+
         if (existingMemberRes.object) {
           memberId = existingMemberRes.object.id;
           console.log(`  📎 Found existing Member: ${memberId}`);
         }
-      } catch (err) {
+      } catch {
         // Not found, will create
       }
 
-      const memberSlug = `${customer.name || 'member'}-${Date.now()}`.toLowerCase().replace(/[^a-z0-9]/g, '-');
+      const memberSlug = `${customer.name || 'member'}-${Date.now()}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '-');
       const memberMetadata = {
         first_name: (customer.name || '').split(' ')[0] || '',
         last_name: (customer.name || '').split(' ').slice(1).join(' ') || '',
@@ -103,47 +110,50 @@ async function main() {
       };
 
       if (!memberId) {
-         if (DRY_RUN) {
-            console.log(`  [DRY RUN] Would create Member for ${email}`);
-         } else {
-            const memberRes = await cosmic.objects.insertOne({
-              title: customer.name || email,
-              type: 'members',
-              slug: memberSlug,
-              metadata: memberMetadata,
-            });
-            memberId = memberRes.object.id;
-            console.log(`  ✅ Created Member: ${memberId}`);
-         }
+        if (DRY_RUN) {
+          console.log(`  [DRY RUN] Would create Member for ${email}`);
+        } else {
+          const memberRes = await cosmic.objects.insertOne({
+            title: customer.name || email,
+            type: 'members',
+            slug: memberSlug,
+            metadata: memberMetadata,
+          });
+          memberId = memberRes.object.id;
+          console.log(`  ✅ Created Member: ${memberId}`);
+        }
       }
 
       let existingUser = null;
       try {
-        const res = await cosmic.objects.findOne({
-          type: 'users',
-          'metadata.email': email.toLowerCase(),
-        }).props('id, metadata').depth(0);
+        const res = await cosmic.objects
+          .findOne({
+            type: 'users',
+            'metadata.email': email.toLowerCase(),
+          })
+          .props('id, metadata')
+          .depth(0);
         existingUser = res.object;
-      } catch (err) {
+      } catch {
         // Not found
       }
 
       if (existingUser) {
         console.log(`  ↪️ User exists (ID: ${existingUser.id}). Updating with Stripe info...`);
-        
+
         if (DRY_RUN) {
-            console.log(`  [DRY RUN] Would update User ${existingUser.id} with membership details`);
-            successCount++;
-            continue;
+          console.log(`  [DRY RUN] Would update User ${existingUser.id} with membership details`);
+          successCount++;
+          continue;
         }
 
         await cosmic.objects.updateOne(existingUser.id, {
-            metadata: {
-                stripe_customer_id: customer.id,
-                stripe_subscription_id: sub.id,
-                subscription_status: sub.status,
-                member_id: memberId,
-            }
+          metadata: {
+            stripe_customer_id: customer.id,
+            stripe_subscription_id: sub.id,
+            subscription_status: sub.status,
+            member_id: memberId,
+          },
         });
         console.log(`  ✅ Updated User: ${existingUser.id}`);
         // Do NOT send email for existing users
@@ -201,8 +211,8 @@ async function main() {
       console.log(`  📧 Sent migration email to ${email}`);
 
       successCount++;
-    } catch (err: any) {
-      console.error(`  ❌ Error processing ${sub.id}:`, err.message);
+    } catch (err) {
+      console.error(`  ❌ Error processing ${sub.id}:`, err instanceof Error ? err.message : err);
       errorCount++;
     }
   }

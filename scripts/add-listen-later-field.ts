@@ -5,7 +5,7 @@ dotenv.config({ path: '.env.local' });
 
 const cosmic = createBucketClient({
   bucketSlug: process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG || '',
-  readKey: (process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY) || '',
+  readKey: process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY || '',
   writeKey: process.env.COSMIC_WRITE_KEY || '',
 });
 
@@ -32,7 +32,7 @@ async function addListenLaterField() {
     }
 
     const existingMetafields = response.object_type.metafields || [];
-    const exists = existingMetafields.find((m: any) => m.key === 'listen_later');
+    const exists = existingMetafields.find((m: { key: string }) => m.key === 'listen_later');
 
     if (exists) {
       console.log(`  └─ ✅ "listen_later" already exists, skipping`);
@@ -46,8 +46,11 @@ async function addListenLaterField() {
     });
 
     console.log(`  └─ ✅ Successfully added "listen_later" to "${slug}"`);
-  } catch (error: any) {
-    console.error(`  └─ ❌ Error updating "${slug}":`, error.message || error);
+  } catch (error) {
+    console.error(
+      `  └─ ❌ Error updating "${slug}":`,
+      error instanceof Error ? error.message : error
+    );
   }
 }
 

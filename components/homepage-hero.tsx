@@ -1,11 +1,13 @@
 'use client';
 
+import type { ShowCardSource } from '@/lib/show-card-data';
+
 import React from 'react';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatLondonBroadcastTime, parseBroadcastDateTime } from '@/lib/date-utils';
 import { formatDateShort } from '@/lib/utils';
-import { GenreObject } from '@/lib/cosmic-config';
+
 import { HighlightedText } from '@/components/ui/highlighted-text';
 import { useMediaPlayer } from '@/components/providers/media-player-provider';
 import { PlayButton } from '@/components/play-button';
@@ -14,7 +16,7 @@ import { getVideoThumbnailUrl } from '@/lib/video-thumbnail';
 
 interface HomepageHeroProps {
   heroLayout: string;
-  heroItems: any[];
+  heroItems: ShowCardSource[];
 }
 
 const HeroItem = ({
@@ -22,7 +24,7 @@ const HeroItem = ({
   isPriority,
   sizes,
 }: {
-  item: any;
+  item: ShowCardSource;
   isPriority: boolean;
   sizes: string;
 }) => {
@@ -36,7 +38,7 @@ const HeroItem = ({
     takeovers: `/takeovers/${item.slug}`,
     videos: `/videos/${item.slug}`,
   };
-  const href = hrefByType[item.type] ?? '#';
+  const href = hrefByType[item.type || ''] ?? '#';
 
   const isEpisode = item.type === 'episode' || item.type === 'episodes';
   const hasAudioContent = item.url || item.metadata?.player;
@@ -109,7 +111,7 @@ const HeroItem = ({
             )}
             {item.metadata?.genres && (
               <div className='flex items-center'>
-                {item.metadata.genres.map((genre: GenreObject) => (
+                {item.metadata.genres.map(genre => (
                   <p
                     key={genre.id}
                     className='text-m7 font-mono uppercase text-white border border-white rounded-full px-2 py-1 max-w-xl mt-2 line-clamp-3 text-left'
@@ -145,7 +147,7 @@ const HeroItem = ({
   );
 };
 
-const renderHeroItem = (item: any, isPriority: boolean, sizes = '100vw') => {
+const renderHeroItem = (item: ShowCardSource, isPriority: boolean, sizes = '100vw') => {
   return <HeroItem item={item} isPriority={isPriority} sizes={sizes} />;
 };
 
@@ -210,7 +212,7 @@ export const EpisodeHero = ({
   displayName: string;
   displayImage: string;
   showDate: string;
-  show: any;
+  show: ShowCardSource;
 }) => {
   if (!displayImage || !displayName) return null;
 

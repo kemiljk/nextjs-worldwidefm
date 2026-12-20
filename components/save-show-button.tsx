@@ -62,7 +62,7 @@ export function SaveShowButton({
           if (onSuccess) onSuccess(!previousIsSaved);
           router.refresh();
         }
-      } catch (error) {
+      } catch {
         setIsSaved(previousIsSaved);
       }
     });

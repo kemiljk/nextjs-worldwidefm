@@ -9,8 +9,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function getTermsAndConditionsContent() {
   try {
-    const { cosmic } = await import('@/cosmic/client');
-
     const response = await getPublicObject(
       {
         id: '68b2caf1dea361e2db6caf84',

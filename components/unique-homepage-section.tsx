@@ -3,7 +3,7 @@
 import React from 'react';
 import { ShowCard } from '@/components/ui/show-card';
 import { HighlightedText } from '@/components/ui/highlighted-text';
-import { ProcessedHomepageSection, CosmicItem, ColouredSection } from '@/lib/cosmic-types';
+import { ProcessedHomepageSection, ColouredSection } from '@/lib/cosmic-types';
 
 interface UniqueHomepageSectionProps {
   section: ProcessedHomepageSection;
@@ -22,7 +22,7 @@ const UniqueHomepageSection: React.FC<UniqueHomepageSectionProps> = ({
   const sectionColor = section.color || 'bg-sunset';
 
   // Data is already transformed by createColouredSections, so use it directly
-  const shows = section.items.map((item: CosmicItem) => {
+  const shows = section.items.map((item: ProcessedHomepageSection['items'][number]) => {
     return {
       ...item,
       key: item.slug,

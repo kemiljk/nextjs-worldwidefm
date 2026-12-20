@@ -1,11 +1,10 @@
 'use server';
+import type { ShowCardSource } from '../show-card-data';
 
 import { RadioCultEvent } from '../radiocult-service';
 import { stripUrlsFromText } from '../utils';
 import { EventType, EpisodeObject } from '../cosmic-types';
 import { applySearchToQuery } from '../search-query';
-
-type ShowData = EpisodeObject | Record<string, unknown>;
 
 export interface EpisodeShowsFilters {
   genre?: string[];
@@ -167,7 +166,7 @@ export async function getTakeovers({
   host?: string[];
   letter?: string;
   searchTerm?: string;
-} = {}): Promise<{ shows: unknown[]; hasNext: boolean }> {
+} = {}): Promise<{ shows: ShowCardSource[]; hasNext: boolean }> {
   try {
     const { getTakeovers: getTakeoversFromService } = await import('../episode-service');
     const response = await getTakeoversFromService({
@@ -259,7 +258,7 @@ export async function getRegularHosts({
   location?: string[];
   letter?: string;
   searchTerm?: string;
-} = {}): Promise<{ shows: unknown[]; hasNext: boolean }> {
+} = {}): Promise<{ shows: ShowCardSource[]; hasNext: boolean }> {
   try {
     const { getPublicObjects } = await import('../cosmic-public');
     const query: Record<string, unknown> = {

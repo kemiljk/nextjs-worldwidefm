@@ -1,7 +1,8 @@
+import type { ShowCardSource } from '@/lib/show-card-data';
 import { FeaturedCard } from './featured-card';
 
 interface FeaturedSectionsProps {
-  shows: any[];
+  shows: ShowCardSource[];
 }
 
 export default function FeaturedSections({ shows }: FeaturedSectionsProps) {

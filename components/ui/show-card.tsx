@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import { Play, Pause, Bookmark } from 'lucide-react';
 import Link from 'next/link';
@@ -12,7 +13,7 @@ import { formatLondonBroadcastTime, parseLondonDateTime } from '@/lib/date-utils
 import { SHOW_CARD_LAYOUT } from './show-card-layout';
 
 interface ShowCardProps {
-  show: any;
+  show: ShowCardSource;
   slug: string;
   className?: string;
   playable?: boolean;
@@ -66,7 +67,7 @@ export const ShowCard: React.FC<ShowCardProps> = ({
     }
   };
 
-  const getShowImage = (show: any) => {
+  const getShowImage = (show: ShowCardSource) => {
     // Check external_image_url first (cold storage for old episodes)
     if (show.metadata?.external_image_url) {
       return show.metadata.external_image_url;
@@ -74,35 +75,20 @@ export const ShowCard: React.FC<ShowCardProps> = ({
     return show.metadata?.image?.imgix_url || show.metadata?.image?.url || '/image-placeholder.png';
   };
 
-  const getShowTags = (show: any): Array<{ id: string; title: string }> => {
-    if (show.metadata?.genres && Array.isArray(show.metadata.genres)) {
-      return show.metadata.genres
-        .filter((genre: any) => genre.id && genre.title)
-        .slice(0, 3)
-        .map((genre: any) => ({ id: genre.id, title: genre.title }));
-    }
-    if (show.enhanced_genres && Array.isArray(show.enhanced_genres)) {
-      return show.enhanced_genres
-        .filter((genre: any) => genre.id && genre.title)
-        .slice(0, 3)
-        .map((genre: any) => ({ id: genre.id, title: genre.title }));
-    }
-    if (show.genres && Array.isArray(show.genres)) {
-      return show.genres
-        .filter((genre: any) => genre.id && genre.title)
-        .slice(0, 3)
-        .map((genre: any) => ({ id: genre.id, title: genre.title }));
-    }
-    if (show.tags && Array.isArray(show.tags)) {
-      return show.tags
-        .filter((tag: any) => tag.name?.toLowerCase() !== 'worldwide fm')
-        .slice(0, 3)
-        .map((tag: any) => ({
-          id: tag.key || tag.slug || tag.name || tag.title || tag,
-          title: tag.name || tag.title || tag,
-        }));
-    }
-    return [];
+  const getShowTags = (show: ShowCardSource): Array<{ id: string; title: string }> => {
+    const genres = [show.metadata?.genres, show.enhanced_genres, show.genres].find(Array.isArray);
+    if (genres)
+      return genres.flatMap(({ id, title }) => (id && title ? [{ id, title }] : [])).slice(0, 3);
+    if (!Array.isArray(show.tags)) return [];
+    return show.tags
+      .flatMap(tag => {
+        if (typeof tag === 'string') return [{ id: tag, title: tag }];
+        const title = tag.name || tag.title;
+        return title && tag.name?.toLowerCase() !== 'worldwide fm'
+          ? [{ id: tag.key || tag.slug || title, title }]
+          : [];
+      })
+      .slice(0, 3);
   };
 
   const getGenreLink = (genreId: string): string | undefined => {
@@ -142,7 +128,7 @@ export const ShowCard: React.FC<ShowCardProps> = ({
   // Prefer broadcast_date for date display and created_time (combined with broadcast_time) for time display
   const broadcastDate: string | undefined =
     show.broadcast_date || show.metadata?.broadcast_date || show.date;
-  const broadcastTime: string | undefined = show.metadata?.broadcast_time;
+  const broadcastTime: string | undefined = show.metadata?.broadcast_time ?? undefined;
   const showName = show.name || show.title || 'Untitled Show';
   const showHost = show.user?.name || show.host || '';
   const formattedTime = formatShowTime(broadcastDate, broadcastTime);
@@ -274,7 +260,7 @@ export const ShowCard: React.FC<ShowCardProps> = ({
                 <GenreTag
                   key={tag.id + idx}
                   variant={genreTagVariant as 'default' | 'transparent' | 'white' | 'light'}
-                  onClick={e => {
+                  onClick={() => {
                     if (genreLink) {
                       router.push(genreLink);
                     } else {

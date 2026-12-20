@@ -1,8 +1,9 @@
+import type { ShowCardSource } from '@/lib/show-card-data';
 import { ShowCard } from './ui/show-card';
 import type { CanonicalGenre } from '@/lib/get-canonical-genres';
 
 interface ShowsGridProps {
-  shows: any[];
+  shows: ShowCardSource[];
   contentType?: 'episodes' | 'hosts-series' | 'takeovers';
   canonicalGenres?: CanonicalGenre[];
 }
@@ -20,7 +21,7 @@ export function ShowsGrid({
     );
   }
 
-  const getSlugForShow = (show: any) => {
+  const getSlugForShow = (show: ShowCardSource) => {
     const source = show.__source || contentType;
 
     switch (source) {
@@ -39,7 +40,7 @@ export function ShowsGrid({
 
   return (
     <div className='grid grid-cols-2 md:grid-cols-5 gap-3 w-full h-auto'>
-      {shows.filter(Boolean).map((show: any, index: number) => {
+      {shows.filter(Boolean).map((show, index: number) => {
         const uniqueKey = `${show.id || show.slug}-${index}`;
         const slug = getSlugForShow(show);
         return (

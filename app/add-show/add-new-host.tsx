@@ -43,7 +43,10 @@ interface AddNewHostProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-async function uploadToCosmicOnly(file: File, fileName?: string): Promise<any> {
+async function uploadToCosmicOnly(
+  file: File,
+  fileName?: string
+): Promise<{ name: string; url: string } | null> {
   try {
     const formData = new FormData();
     formData.append('image', file);

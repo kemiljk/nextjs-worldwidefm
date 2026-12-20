@@ -26,7 +26,7 @@ export async function createArtist(artistData: {
       throw new Error('Missing API credentials');
     }
 
-    const createData: any = {
+    const createData: { name: string; description?: string; socials?: Record<string, string> } = {
       name: artistData.name,
       description: artistData.description || `${artistData.name} - Artist`,
     };

@@ -109,9 +109,16 @@ async function resolveEpisodeLink(link: unknown): Promise<EpisodeObject | null> 
   return null;
 }
 
-async function resolveEpisodeFromEntry(entry: any): Promise<EpisodeObject | null> {
-  if (!entry) return null;
-
+async function resolveEpisodeFromEntry(value: unknown): Promise<EpisodeObject | null> {
+  if (typeof value === 'string') return value ? resolveEpisodeLink(value) : null;
+  if (!value || typeof value !== 'object') return null;
+  const entry = value as {
+    episode?: unknown;
+    metadata?: { episode_link?: unknown };
+    episode_link?: unknown;
+    id?: string;
+    slug?: string;
+  };
   if (isEpisodeObject(entry)) {
     return entry;
   }
@@ -134,10 +141,6 @@ async function resolveEpisodeFromEntry(entry: any): Promise<EpisodeObject | null
 
   if (entry.slug) {
     return fetchEpisodeBySlug(entry.slug);
-  }
-
-  if (typeof entry === 'string') {
-    return resolveEpisodeLink(entry);
   }
 
   return null;

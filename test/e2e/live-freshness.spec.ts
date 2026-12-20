@@ -2,11 +2,11 @@ import { expect, test } from './returning-visitor';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    (window as any).io = () => ({ on() {}, disconnect() {} });
-    (window as any).__playCount = 0;
+    window.io = () => ({ on() {}, disconnect() {} });
+    window.__playCount = 0;
     HTMLMediaElement.prototype.load = function () {};
     HTMLMediaElement.prototype.play = function () {
-      (window as any).__playCount++;
+      window.__playCount++;
       this.dispatchEvent(new Event('playing'));
       return Promise.resolve();
     };
@@ -41,10 +41,10 @@ test('programme boundary refreshes metadata without restarting a paused stream',
   const toggle = page.getByTestId('live-player-toggle');
   await toggle.click();
   await toggle.click();
-  const plays = await page.evaluate(() => (window as any).__playCount);
+  const plays = await page.evaluate(() => window.__playCount);
   await expect(label).toHaveText(/second programme/i);
   await expect(toggle).toHaveAttribute('data-state', 'paused');
-  expect(await page.evaluate(() => (window as any).__playCount)).toBe(plays);
+  expect(await page.evaluate(() => window.__playCount)).toBe(plays);
 });
 
 test('returning to the tab refreshes and an upstream failure preserves healthy metadata', async ({

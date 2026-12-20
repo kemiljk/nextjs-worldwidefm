@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -51,9 +52,9 @@ export default function LocationSelector({
 }: LocationSelectorProps) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<LocationOption | null>(null);
-  const [shows, setShows] = useState<any[]>([]);
+  const [shows, setShows] = useState<ShowCardSource[]>([]);
   const [state, setState] = useState<LoadState>('idle');
-  const cache = useRef(new Map<string, any[]>());
+  const cache = useRef(new Map<string, ShowCardSource[]>());
   const plausible = usePlausible();
 
   const sortedLocations = useMemo(
@@ -203,7 +204,7 @@ export default function LocationSelector({
 
       {state === 'ready' && (
         <div className='grid grid-cols-2 md:grid-cols-5 gap-3 w-full h-auto'>
-          {shows.slice(0, 10).map((episode: any, index: number) => (
+          {shows.slice(0, 10).map((episode, index: number) => (
             <div
               key={`${episode.id || episode.slug}-${index}`}
               className={`flex ${index >= 4 ? 'hidden md:flex' : ''}`}

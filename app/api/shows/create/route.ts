@@ -34,8 +34,16 @@ const createShowSchema = z.object({
     .optional(),
 });
 
-function cleanMetadata(metadata: any): any {
-  const cleaned: any = {};
+type EpisodeInsert = {
+  type: string;
+  title: string;
+  slug: string;
+  status: string;
+  metadata?: Record<string, unknown>;
+  thumbnail?: string;
+};
+function cleanMetadata(metadata: object): Record<string, unknown> {
+  const cleaned: Record<string, unknown> = {};
 
   // Relationship fields should be preserved even if empty
   const relationshipFields = ['genres', 'locations', 'regular_hosts', 'takeovers'];
@@ -107,7 +115,7 @@ export async function POST(request: NextRequest) {
       imageStructure: validatedData.image ? Object.keys(validatedData.image) : null,
     });
 
-    let host: any = null;
+    let host: { id: string; title: string; slug: string } | null = null;
     try {
       const hostResponse = await cosmic.objects.findOne({
         type: 'regular-hosts',
@@ -125,7 +133,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get all available genres from Cosmic (tags field now contains genre IDs)
-    let allGenres: any[] = [];
+    let allGenres: { id: string; title: string; slug: string }[] = [];
     try {
       const genresResponse = await cosmic.objects.find({
         type: 'genres',
@@ -137,69 +145,11 @@ export async function POST(request: NextRequest) {
       console.error('Error fetching genres:', error);
     }
 
-    const now = new Date().toISOString();
-    const bucketSlug = process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG || '';
-
     const broadcastDate = new Date(`${validatedData.startDate}T${validatedData.startTime}`);
 
     const broadcastTime = validatedData.startTime;
-    const broadcastDay = broadcastDate.toLocaleDateString([], { weekday: 'long' });
 
-    async function getOrCreateObject(type: string, title: string, additionalData: any = {}) {
-      try {
-        try {
-          const existingResponse = await cosmic.objects
-            .find({
-              type,
-              title,
-            })
-            .limit(1);
-
-          if (existingResponse.objects && existingResponse.objects.length > 0) {
-            console.log(
-              `✅ Found existing ${type}: "${title}" (ID: ${existingResponse.objects[0].id})`
-            );
-            return existingResponse.objects[0];
-          }
-        } catch (findError: any) {
-          // 404 is expected when no objects exist - not an error, just means we need to create
-          if (findError.status !== 404) {
-            console.error(`❌ Unexpected error finding ${type} "${title}":`, findError);
-            return null;
-          }
-          console.log(`🔍 No existing ${type} found for "${title}" (404 is expected)`);
-        }
-
-        console.log(`🆕 Creating new ${type}: "${title}"`);
-
-        const createData = {
-          type,
-          title,
-          slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-          status: 'published',
-          ...additionalData,
-        };
-
-        console.log(`📤 Creating ${type} with data:`, JSON.stringify(createData, null, 2));
-
-        const createResponse = await cosmic.objects.insertOne(createData);
-
-        if (createResponse && createResponse.object) {
-          console.log(
-            `✅ Successfully created ${type}: "${title}" (ID: ${createResponse.object.id})`
-          );
-          return createResponse.object;
-        } else {
-          console.error(`❌ No object returned from creation for ${type}: "${title}"`);
-          return null;
-        }
-      } catch (error: any) {
-        console.error(`❌ Error in getOrCreateObject for ${type} "${title}":`, error);
-        return null;
-      }
-    }
-
-    let locationObjects: any[] = [];
+    let locationObjects: { id: string; slug?: string; title?: string }[] = [];
     if (validatedData.location) {
       console.log(`📍 Processing location slug: "${validatedData.location}"`);
 
@@ -223,7 +173,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    let takeoverObjects: any[] = [];
+    let takeoverObjects: { id: string; slug?: string; title?: string }[] = [];
     if (validatedData.takeover) {
       console.log(`🎭 Processing takeover ID: "${validatedData.takeover}"`);
 
@@ -260,7 +210,7 @@ export async function POST(request: NextRequest) {
     }
     console.log(`📊 Total genres processed: ${genreObjects.length}`);
 
-    const rawMetadata: any = {};
+    const rawMetadata: Record<string, unknown> = {};
 
     if (validatedData.startDate) {
       rawMetadata.broadcast_date = broadcastDate.toISOString().split('T')[0];
@@ -309,7 +259,7 @@ export async function POST(request: NextRequest) {
       console.log(`🖼️ Image uploaded: "${thumbnailName}" (URL: ${validatedData.image.media.url})`);
     }
 
-    let hostObjects: any[] = [];
+    let hostObjects: string[] = [];
     if (host) {
       console.log(`👤 Processing host: "${host.title}" (ID: ${host.id})`);
       // For Cosmic object relationships, we need to send the ID, not the full object
@@ -333,14 +283,14 @@ export async function POST(request: NextRequest) {
     const metadata = rawMetadata;
 
     console.log(`📋 Final show metadata summary:`);
-    console.log(`  - Genres: ${metadata.genres ? metadata.genres.length : 0}`);
-    console.log(`  - Locations: ${metadata.locations ? metadata.locations.length : 0}`);
-    console.log(`  - Hosts: ${metadata.regular_hosts ? metadata.regular_hosts.length : 0}`);
+    console.log(`  - Genres: ${genreObjects.length}`);
+    console.log(`  - Locations: ${locationObjects.length}`);
+    console.log(`  - Hosts: ${hostObjects.length}`);
 
     console.log('Creating Cosmic object with metadata:', JSON.stringify(metadata, null, 2));
 
     try {
-      const objectData: any = {
+      const objectData: EpisodeInsert = {
         type: 'episode',
         title: validatedData.title,
         slug: `${validatedData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(16)}`,
@@ -356,21 +306,21 @@ export async function POST(request: NextRequest) {
         const cosmicResponse = await cosmic.objects.insertOne(objectData);
 
         return respondWithCreatedShow(cosmicResponse.object, Boolean(validatedData.raw_media_url));
-      } catch (firstError: any) {
+      } catch (firstError) {
         console.error('Cosmic creation error (first attempt):', firstError);
 
-        const msg: string = firstError?.message || '';
+        const msg: string = firstError instanceof Error ? firstError.message : '';
         const match = msg.match(/metafield with key: '([^']+)' is missing/i);
         if (match?.[1] === 'mixcloud_submission_notes') {
           throw new Error('Mixcloud submission notes are not configured in Cosmic');
         }
         if (match && match[1] && !validatedData.mixcloudSubmissionNotes?.trim()) {
           const offendingKey = match[1];
-          const stripped = { ...metadata } as any;
+          const stripped = { ...metadata };
           delete stripped[offendingKey];
           console.log(`Retrying after removing unsupported metafield: "${offendingKey}"`);
 
-          const retryData: any = {
+          const retryData: EpisodeInsert = {
             ...objectData,
             metadata: stripped,
           };
@@ -385,17 +335,17 @@ export async function POST(request: NextRequest) {
 
         throw firstError;
       }
-    } catch (cosmicError: any) {
+    } catch (cosmicError) {
       console.error('Cosmic creation error:', cosmicError);
 
       if (
-        cosmicError.message &&
+        cosmicError instanceof Error &&
         cosmicError.message.includes('metafield') &&
         !validatedData.mixcloudSubmissionNotes?.trim()
       ) {
         console.log('Retrying with minimal metadata...');
 
-        const rawMinimalMetadata: any = {
+        const rawMinimalMetadata: Record<string, unknown> = {
           featured_on_homepage: false,
           broadcast_date: broadcastDate.toISOString().split('T')[0],
           broadcast_time: broadcastTime,
@@ -421,7 +371,7 @@ export async function POST(request: NextRequest) {
         const minimalMetadata = cleanMetadata(rawMinimalMetadata);
 
         try {
-          const retryData: any = {
+          const retryData: EpisodeInsert = {
             type: 'episode',
             title: validatedData.title,
             slug: `${validatedData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(16)}`,
@@ -440,10 +390,10 @@ export async function POST(request: NextRequest) {
             Boolean(validatedData.raw_media_url),
             { warning: 'Show created with minimal metadata due to object type constraints' }
           );
-        } catch (secondError: any) {
+        } catch (secondError) {
           console.error('Second retry failed, creating basic object:', secondError);
 
-          const basicData: any = {
+          const basicData: EpisodeInsert = {
             type: 'episode',
             title: validatedData.title,
             slug: `${validatedData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(16)}`,

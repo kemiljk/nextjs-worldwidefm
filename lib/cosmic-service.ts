@@ -209,54 +209,6 @@ export async function getRadioShows(
   }
 }
 
-export async function getRadioShowBySlug(slug: string): Promise<CosmicResponse<RadioShowObject>> {
-  try {
-    const response = await cosmic.objects
-      .findOne({ type: 'episode', slug })
-      .props('id,slug,title,metadata,type,created_at,updated_at')
-      .depth(1);
-    return response;
-  } catch (error) {
-    console.error(`Error fetching radio show by slug ${slug}:`, error);
-    if (error instanceof Error) {
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        name: error.name,
-      });
-    }
-    throw error;
-  }
-}
-
-interface ScheduleShow {
-  show_key: string;
-  show_time: string;
-  show_day: string;
-  name: string;
-  url: string;
-  picture: string;
-  created_time: string;
-  tags: string[];
-  hosts: string[];
-  duration: number;
-  play_count: number;
-  favorite_count: number;
-  comment_count: number;
-  listener_count: number;
-  repost_count: number;
-}
-
-interface Schedule {
-  id: string;
-  title: string;
-  slug: string;
-  metadata: {
-    shows: ScheduleShow[];
-    is_active: string;
-  };
-}
-
 export { transformShowToViewData } from './transform-show-to-view-data';
 
 export async function getEditorialHomepage(): Promise<unknown> {

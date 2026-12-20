@@ -1,4 +1,3 @@
-
 import Stripe from 'stripe';
 import * as dotenv from 'dotenv';
 import path from 'path';
@@ -14,7 +13,7 @@ const key = process.env.STRIPE_SECRET_KEY;
 console.log(`ℹ️  Using Stripe Key starting with: ${key.substring(0, 8)}...`);
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: '2020-08-27' as any,
+  apiVersion: '2020-08-27' as Stripe.LatestApiVersion,
 });
 
 const PRODUCT_ID = 'prod_JBZFz2KRGFumXU';
@@ -26,11 +25,11 @@ async function checkProduct() {
     const product = await stripe.products.retrieve(PRODUCT_ID);
     console.log('✅ Product found:');
     console.log(JSON.stringify(product, null, 2));
-  } catch (error: any) {
-    console.error('❌ Error fetching product:', error.message);
-    if (error.raw) {
-        console.error('  Code:', error.raw.code);
-        console.error('  Type:', error.raw.type);
+  } catch (error) {
+    console.error('❌ Error fetching product:', error instanceof Error ? error.message : error);
+    if (error instanceof Stripe.errors.StripeError && error.raw) {
+      console.error('  Code:', error.code);
+      console.error('  Type:', error.type);
     }
   }
 }

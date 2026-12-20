@@ -296,39 +296,6 @@ function extractImageReferences(obj, depth = 0) {
   return references;
 }
 
-function buildMediaIndex(allMedia) {
-  const index = {
-    byId: new Map(),
-    byName: new Map(),
-    byUrl: new Map(),
-    byImgixUrl: new Map(),
-    byFilename: new Map(),
-  };
-
-  for (const media of allMedia) {
-    if (media.id) index.byId.set(media.id, media);
-    if (media.name) {
-      index.byName.set(media.name, media);
-      const nameWithoutUuid = media.name.replace(/^[a-f0-9-]{36}-/i, '');
-      if (nameWithoutUuid !== media.name) {
-        index.byFilename.set(nameWithoutUuid, media);
-      }
-    }
-    if (media.url) {
-      index.byUrl.set(media.url, media);
-      const filename = media.url.split('/').pop()?.split('?')[0];
-      if (filename) index.byFilename.set(filename, media);
-    }
-    if (media.imgix_url) {
-      index.byImgixUrl.set(media.imgix_url, media);
-      const filename = media.imgix_url.split('/').pop()?.split('?')[0];
-      if (filename) index.byFilename.set(filename, media);
-    }
-  }
-
-  return index;
-}
-
 function isMediaReferenced(media, allReferences) {
   const identifiers = [
     media.id,
@@ -387,7 +354,7 @@ function analyzeMediaUsage(allMedia, allObjects) {
   return { usedMedia, unusedMedia, allReferences, usedRatio };
 }
 
-function validateSafetyThresholds(typeCounts, usedRatio, allMedia) {
+function validateSafetyThresholds(typeCounts, usedRatio) {
   console.log('\n🛡️  Validating safety thresholds...');
 
   const errors = [];
@@ -615,7 +582,7 @@ function saveState(state) {
       CONFIG.stateFile,
       JSON.stringify({ ...state, timestamp: new Date().toISOString() }, null, 2)
     );
-  } catch (error) {
+  } catch {
     // Non-critical
   }
 }
@@ -659,7 +626,7 @@ async function main() {
       unusedCount: unusedMedia.length,
     });
 
-    const safetyPassed = validateSafetyThresholds(typeCounts, usedRatio, allMedia);
+    const safetyPassed = validateSafetyThresholds(typeCounts, usedRatio);
     if (!safetyPassed) {
       console.log('\n❌ ABORTING: Safety thresholds not met');
       console.log('  This likely indicates a data fetching issue.');

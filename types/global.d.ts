@@ -1,6 +1,13 @@
 declare global {
   interface Window {
-    Mixcloud?: any;
+    Mixcloud?: {
+      PlayerWidget(iframe: HTMLIFrameElement): {
+        play(): void;
+        pause(): void;
+        ready: Promise<void>;
+        events: Record<'pause' | 'play', { on(listener: () => void): void }>;
+      };
+    };
   }
 }
 

@@ -8,8 +8,12 @@ export default function ColouredSectionGallery({
   colouredSections,
   homepageData,
 }: {
-  colouredSections: any[];
-  homepageData: any;
+  colouredSections: React.ComponentProps<typeof InsertedSection>['section'][];
+  homepageData: {
+    metadata: {
+      coloured_sections?: React.ComponentProps<typeof InsertedSection>['colouredSection'][];
+    };
+  };
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isPaused, setIsPaused] = useState(false);
@@ -57,7 +61,7 @@ export default function ColouredSectionGallery({
         ref={scrollRef}
         className='overflow-x-auto snap-x snap-mandatory flex gap-0 scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
       >
-        {colouredSections.map((colouredSection: any, idx: number) => (
+        {colouredSections.map((colouredSection, idx: number) => (
           <div key={idx} className='snap-start flex-shrink-0 w-full'>
             <Suspense fallback={<div>Loading...</div>}>
               <InsertedSection

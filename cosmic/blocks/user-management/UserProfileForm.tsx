@@ -57,7 +57,7 @@ export function UserProfileForm({ user }: UserProfileFormProps) {
       } else {
         setMessage(result?.error || 'Error updating profile');
       }
-    } catch (error) {
+    } catch {
       setMessage('Error updating profile');
     }
   };

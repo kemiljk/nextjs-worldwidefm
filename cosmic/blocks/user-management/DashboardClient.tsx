@@ -27,7 +27,13 @@ import type { ScheduleReminderPreference } from '@/lib/schedule-reminders';
 import type { ScheduleShow } from '@/lib/types/schedule';
 
 interface DashboardClientProps {
-  userData: any;
+  userData: {
+    id: string;
+    metadata: React.ComponentProps<typeof UserProfileForm>['user']['metadata'] & {
+      subscription_status?: string;
+      listen_later?: (string | { id?: string; _id?: string })[];
+    };
+  };
   allGenres: GenreObject[];
   allHosts: HostObject[];
   canonicalGenres: { slug: string; title: string }[];
@@ -41,7 +47,7 @@ export default function DashboardClient({
   userData,
   allGenres,
   allHosts,
-  canonicalGenres = [],
+
   favouriteGenres = [],
   favouriteHosts = [],
   scheduleItems = [],
@@ -79,7 +85,7 @@ export default function DashboardClient({
     router.push('/login');
   };
 
-  const handleServerAction = async (action: () => Promise<any>) => {
+  const handleServerAction = async (action: () => Promise<{ success?: boolean }>) => {
     if (!user) return;
 
     startTransition(async () => {
@@ -168,7 +174,7 @@ export default function DashboardClient({
   };
 
   // Ensure we have safe defaults for metadata
-  const metadata = userData?.metadata || {};
+  const metadata = userData.metadata;
   const firstName = metadata.first_name || 'Member';
   const rawStatus = metadata.subscription_status || 'inactive';
   const isActive = ['active', 'trialing', 'past_due'].includes(rawStatus);
@@ -208,8 +214,8 @@ export default function DashboardClient({
   const favoriteGenreIds = favouriteGenres.map(g => (typeof g === 'string' ? g : g.id));
   const favoriteHostIds = favouriteHosts.map(h => (typeof h === 'string' ? h : h.id));
   const listenLaterIds = (userData.metadata?.listen_later || [])
-    .map((s: any) => (typeof s === 'string' ? s : s?.id || s?._id))
-    .filter(Boolean);
+    .map(s => (typeof s === 'string' ? s : s?.id || s?._id))
+    .filter((id): id is string => !!id);
   const hasFavorites = favoriteGenreIds.length > 0 || favoriteHostIds.length > 0;
 
   const toggleGenre = (genreId: string) => {

@@ -1,6 +1,9 @@
+import type { ShowCardSource } from './show-card-data';
 import { resolveEpisodeImage } from './episode-image';
 import {
   CosmicImage,
+  PostObject,
+  VideoObject,
   GenreObject,
   LocationObject,
   HostObject,
@@ -9,22 +12,25 @@ import {
 } from './cosmic-config';
 
 export interface CosmicObjectMeta {
-  [key: string]: any;
+  external_image_url?: string;
+  date?: string;
+  broadcast_date_old?: string;
+  [key: string]: unknown;
   subtitle: null;
   featured_on_homepage: boolean;
   image: Image;
-  tags: any[];
+  tags: { name: string; slug?: string }[];
   genres: Genre[];
   locations: Location[];
   regular_hosts: RegularHost[];
-  takeovers: any[];
+  takeovers: TakeoverObject[];
   description: null;
   page_link: null;
   source: null;
   broadcast_date: string;
   broadcast_time: string;
   duration: string;
-  player: null;
+  player: string | null;
   tracklist: string | null;
   body_text: null;
   radiocult_media_id: null;
@@ -84,6 +90,7 @@ interface RegularHost {
 }
 
 export interface CosmicItem {
+  id: string;
   slug: string;
   title: string;
   type: string; // e.g., "episodes", "posts"
@@ -97,7 +104,7 @@ export interface HomepageSection {
   title: string;
   type: string; // e.g., "Shows", "Editorial", "Custom", "regular-hosts", "new-voices", "friday-curates"
   layout: 'Grid' | 'Unique';
-  itemsPerRow: number;
+  itemsPerRow?: number;
   items: string[];
   color?: string;
   subtitle?: string;
@@ -114,7 +121,8 @@ export interface ColouredSection {
 export interface HomepageSectionItem extends CosmicItem {}
 
 export interface ProcessedHomepageSection extends Omit<HomepageSection, 'items' | 'layout'> {
-  items: HomepageSectionItem[];
+  time?: string;
+  items: ShowCardSource[];
   layout: 'Grid' | 'Unique';
 }
 
@@ -133,7 +141,24 @@ export interface PageOrderItem {
     | 'video-block'
     | 'editorial-block'
     | string;
-  metadata: any;
+  metadata: Record<string, unknown> & {
+    title?: string;
+    description?: string;
+    button_text?: string;
+    number_of_latest_shows?: number;
+    type?: string;
+    items?: CosmicItem[] | VideoObject[] | PostObject[];
+    coloured_sections?: ColouredSection[];
+    coloured_section?: {
+      title: string;
+      time?: string;
+      description?: string;
+      colour?: string;
+      episodes?: (string | CosmicItem)[];
+      hosts?: (string | { id: string })[];
+      show_type?: string | { id: string; metadata?: { colour?: { value?: string } } };
+    }[];
+  };
 }
 
 export interface LatestEpisodesConfig {
@@ -164,7 +189,7 @@ export interface CosmicHomepageData {
   title: 'Homepage';
   type: 'homepage';
   metadata: {
-    seo?: any;
+    seo?: PostType['metadata']['seo'];
     display_announcement?: boolean;
     announcement?: Announcement | string;
     display_hero_items?: boolean;
@@ -224,7 +249,7 @@ export type PostType = {
       key: 'article' | 'video';
       value: string;
     };
-    categories: any[];
+    categories: { id: string; title: string; slug: string }[];
     image: {
       url: string;
       imgix_url: string;
@@ -235,7 +260,7 @@ export type PostType = {
         imgix_url: string;
       };
     }[];
-    author: null | any;
+    author: null | { id: string; title: string; slug: string };
     date: string;
     excerpt: string;
     content: string;

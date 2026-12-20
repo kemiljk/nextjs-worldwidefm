@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import React, { useState } from 'react';
 import { ShowCard } from '@/components/ui/show-card';
@@ -8,13 +9,12 @@ import { Button } from '@/components/ui/button';
 interface HostClientProps {
   hostId: string;
   hostTitle: string;
-  initialShows: any[];
+  initialShows: ShowCardSource[];
   initialHasNext?: boolean;
 }
 
 export default function HostClient({
   hostId,
-  hostTitle,
   initialShows,
   initialHasNext = true,
 }: HostClientProps) {

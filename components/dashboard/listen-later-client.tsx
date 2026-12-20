@@ -1,4 +1,5 @@
 'use client';
+import type { EpisodeObject } from '@/lib/cosmic-types';
 
 import { useEffect, useState } from 'react';
 import { ShowCard } from '@/components/ui/show-card';
@@ -12,9 +13,9 @@ interface ListenLaterClientProps {
 }
 
 export function ListenLaterClient({ listenLaterIds }: ListenLaterClientProps) {
-  const [episodes, setEpisodes] = useState<any[]>([]);
+  const [episodes, setEpisodes] = useState<(EpisodeObject & { _id?: string })[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!listenLaterIds || listenLaterIds.length === 0) {
@@ -83,6 +84,7 @@ export function ListenLaterClient({ listenLaterIds }: ListenLaterClientProps) {
       {episodes.map(episode => {
         const transformed = transformShowToViewData(episode);
         const episodeId = episode.id || episode._id;
+        if (!episodeId) return null;
         return (
           <div key={episodeId || episode.slug} className='relative group'>
             <ShowCard

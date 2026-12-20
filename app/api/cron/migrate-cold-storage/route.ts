@@ -133,10 +133,12 @@ export async function GET(request: NextRequest) {
     let authHeader: string | null = null;
     try {
       authHeader = request.headers.get('authorization');
-    } catch (err: any) {
+    } catch (err) {
       // Bail out gracefully during prerendering where headers may be inaccessible
       if (
         err &&
+        typeof err === 'object' &&
+        'message' in err &&
         typeof err.message === 'string' &&
         err.message.toLowerCase().includes('prerender')
       ) {
@@ -254,7 +256,7 @@ export async function GET(request: NextRequest) {
             });
             results.objectsUpdated++;
             console.log(`[COLD-STORAGE] Updated ${obj.type}/${obj.slug}`);
-          } catch (updateError) {
+          } catch {
             console.error(`[COLD-STORAGE] Failed to update ${obj.type}/${obj.slug}`);
           }
         }

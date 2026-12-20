@@ -57,7 +57,7 @@ export default function EditorialClient({
   const [posts, setPosts] = useState<PostObject[]>(initialPosts);
   const [featuredPost, setFeaturedPost] = useState<PostObject | null>(initialFeaturedPost);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [total, setTotal] = useState(initialTotal);
+  const [, setTotal] = useState(initialTotal);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [availableFilters] = useState<AvailableFilters>(initialAvailableFilters);

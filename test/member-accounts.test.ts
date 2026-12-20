@@ -10,7 +10,7 @@ type StoredObject = {
   type: string;
   title: string;
   slug?: string;
-  metadata: Record<string, any>;
+  metadata: Record<string, unknown>;
 };
 
 const objects = new Map<string, StoredObject>();
@@ -150,7 +150,9 @@ async function addUser(id: string, email: string, extra: Record<string, unknown>
 }
 
 function newSession(userId: string) {
-  return sessions.createMemberSession(userId, objects.get(userId)!.metadata.password);
+  const password = objects.get(userId)!.metadata.password;
+  if (typeof password !== 'string') throw new Error('Missing password fixture');
+  return sessions.createMemberSession(userId, password);
 }
 
 async function sessionUserId(token: string | null | undefined) {
@@ -365,7 +367,7 @@ describe('website server actions', () => {
     await webLogin('alice@example.test');
 
     expect((await actions.getUserData(BOB)).error).toBe('Unauthorized');
-    expect((await actions.addFavouriteGenre(BOB, { id: 'genre1' } as any)).success).toBe(false);
+    expect((await actions.addFavouriteGenre(BOB, { id: 'genre1' })).success).toBe(false);
     expect(objects.get(BOB)!.metadata.favourite_genres).toEqual([]);
 
     const own = await actions.getUserData(ALICE);

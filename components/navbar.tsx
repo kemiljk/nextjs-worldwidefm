@@ -35,7 +35,13 @@ interface NavbarProps {
 
 export default function Navbar({ navItems, initialUser = null, socialLinks = [] }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [userData, setUserData] = useState<any>(null);
+  const [userData, setUserData] = useState<{
+    metadata?: {
+      avatar?: { imgix_url?: string; url?: string };
+      first_name?: string;
+      last_name?: string;
+    };
+  } | null>(null);
   const { user: contextUser } = useAuth();
   const user = contextUser ?? initialUser;
   const userId = user?.id;
@@ -116,7 +122,7 @@ export default function Navbar({ navItems, initialUser = null, socialLinks = [] 
                     href={item.link || '/'}
                     className='relative z-50 flex font-mono text-m8 items-center h-10 hover:text-almostblack/20 text-almostblack dark:text-white transition-colors px-4 dark:hover:text-white/20'
                   >
-                    {(item as any).showAsAvatar && user ? (
+                    {'showAsAvatar' in item && item.showAsAvatar && user ? (
                       <div className='flex items-center gap-2'>
                         <Avatar className='h-6 w-6 border border-almostblack dark:border-white'>
                           <AvatarImage
@@ -219,7 +225,7 @@ export default function Navbar({ navItems, initialUser = null, socialLinks = [] 
                         className='block text-m8 py-2.5 px-2 border-b border-almostblack text-almostblack dark:text-white hover:text-white hover:bg-almostblack dark:hover:text-white transition-colors font-mono uppercase'
                         onClick={() => setIsOpen(false)}
                       >
-                        {(item as any).showAsAvatar && user ? (
+                        {'showAsAvatar' in item && item.showAsAvatar && user ? (
                           <div className='flex items-center gap-3'>
                             <Avatar className='h-6 w-6 border border-almostblack dark:border-white'>
                               <AvatarImage

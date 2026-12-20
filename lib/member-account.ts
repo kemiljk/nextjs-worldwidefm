@@ -25,14 +25,27 @@ export function isValidPassword(password: unknown): password is string {
   );
 }
 
+export interface MemberRecord {
+  id: string;
+  title?: string;
+  metadata: {
+    password?: string;
+    email?: string;
+    email_verified?: boolean;
+    first_name?: string;
+    last_name?: string;
+    avatar?: { imgix_url?: string; url?: string };
+    [key: string]: unknown;
+  };
+}
 export type CredentialsResult =
-  { status: 'ok'; user: any } | { status: 'unverified' } | { status: 'invalid' };
+  { status: 'ok'; user: MemberRecord } | { status: 'unverified' } | { status: 'invalid' };
 
 export async function verifyCredentials(
   email: string,
   password: string
 ): Promise<CredentialsResult> {
-  let user: any;
+  let user: MemberRecord;
   try {
     ({ object: user } = await cosmic.objects
       .findOne({
@@ -96,7 +109,7 @@ export async function updateFavourites(
 }
 
 /** The member as the apps see it: profile plus favourite ids, no secrets. */
-export function toAppUser(object: any) {
+export function toAppUser(object: MemberRecord) {
   const metadata = object?.metadata ?? {};
   const name = object?.title || [metadata.first_name, metadata.last_name].filter(Boolean).join(' ');
   return {

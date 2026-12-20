@@ -1,4 +1,3 @@
-
 import Stripe from 'stripe';
 import * as dotenv from 'dotenv';
 import path from 'path';
@@ -11,7 +10,7 @@ if (!process.env.STRIPE_SECRET_KEY) {
 }
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: '2020-08-27' as any,
+  apiVersion: '2020-08-27' as Stripe.LatestApiVersion,
 });
 
 async function listProducts() {
@@ -30,8 +29,8 @@ async function listProducts() {
 
     console.log('\n📦 Active Products:');
     console.log('================================================');
-    
-    products.data.forEach((product) => {
+
+    products.data.forEach(product => {
       console.log(`Name: ${product.name}`);
       console.log(`ID:   ${product.id}`);
       console.log(`Desc: ${product.description || 'N/A'}`);
@@ -39,8 +38,8 @@ async function listProducts() {
     });
 
     console.log(`\nFound ${products.data.length} active products.`);
-  } catch (error: any) {
-    console.error('❌ Error fetching products:', error.message);
+  } catch (error) {
+    console.error('❌ Error fetching products:', error instanceof Error ? error.message : error);
   }
 }
 

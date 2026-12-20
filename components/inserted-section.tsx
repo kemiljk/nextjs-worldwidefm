@@ -1,9 +1,11 @@
 import React from 'react';
-import { ProcessedHomepageSection, CosmicItem, ColouredSection } from '@/lib/cosmic-types';
+import { ProcessedHomepageSection, ColouredSection } from '@/lib/cosmic-types';
 import UniqueHomepageSection from './unique-homepage-section';
 import { ResponsiveCardImage } from '@/components/ui/optimized-image';
 
-const SectionItemCard: React.FC<{ item: CosmicItem }> = ({ item }) => {
+const SectionItemCard: React.FC<{ item: ProcessedHomepageSection['items'][number] }> = ({
+  item,
+}) => {
   // Check external_image_url first (cold storage for old episodes)
   const imageUrl =
     item.metadata?.external_image_url ||

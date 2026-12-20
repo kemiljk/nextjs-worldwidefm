@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import React from 'react';
 import { PageHeader } from '@/components/shared/page-header';
@@ -16,7 +17,7 @@ type ActiveType = 'all' | 'hosts-series' | 'takeovers';
 interface GenreDetailProps {
   genre: CanonicalGenre;
   canonicalGenres: CanonicalGenre[];
-  shows: any[];
+  shows: ShowCardSource[];
   hasNext: boolean;
   activeType: ActiveType;
   currentPage: number;
@@ -34,7 +35,6 @@ export default function GenreDetail({
 }: GenreDetailProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const PAGE_SIZE = 20;
 
   const setType = (type: ActiveType) => {
     const params = new URLSearchParams(searchParams?.toString());
@@ -73,7 +73,7 @@ export default function GenreDetail({
           <div className='flex items-center justify-between'>
             <PageHeader title={genre.title.toUpperCase()} />
             <FavoriteButton
-              item={genre as any}
+              item={genre}
               type='genre'
               isFavorited={isFavorited}
               className='ml-auto'

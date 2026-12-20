@@ -65,7 +65,8 @@ describe('Google Drive master archive', () => {
         });
       }
       if (url === 'https://www.googleapis.com/upload/session-1') {
-        for await (const chunk of options?.body as any) received += Buffer.from(chunk).toString();
+        for await (const chunk of options?.body as AsyncIterable<Uint8Array>)
+          received += Buffer.from(chunk).toString();
         return Response.json({ id: 'master-id' });
       }
       throw new Error(`Unexpected request ${url}`);
@@ -176,7 +177,7 @@ it('selects a stable month folder after a concurrent folder creation', async () 
       });
     }
     if (url === 'https://www.googleapis.com/upload/session-2') {
-      for await (const _chunk of options?.body as any) {
+      for await (const _chunk of options?.body as AsyncIterable<Uint8Array>) {
         /* drain */
       }
       return Response.json({ id: 'master-id' });

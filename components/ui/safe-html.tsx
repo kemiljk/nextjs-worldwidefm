@@ -14,13 +14,7 @@ interface SafeHtmlProps {
   allowedAttributes?: string[];
 }
 
-export function SafeHtml({
-  content,
-  type = 'default',
-  className = '',
-  allowedTags,
-  allowedAttributes,
-}: SafeHtmlProps) {
+export function SafeHtml({ content, type = 'default', className = '' }: SafeHtmlProps) {
   if (!content || typeof content !== 'string') {
     return null;
   }
@@ -49,13 +43,7 @@ export function SafeHtml({
 }
 
 // Client-side only component for when you need to sanitize on the client
-export function SafeHtmlClient({
-  content,
-  type = 'default',
-  className = '',
-  allowedTags,
-  allowedAttributes,
-}: SafeHtmlProps) {
+export function SafeHtmlClient({ content, type = 'default', className = '' }: SafeHtmlProps) {
   const [sanitizedContent, setSanitizedContent] = React.useState<string>('');
 
   React.useEffect(() => {

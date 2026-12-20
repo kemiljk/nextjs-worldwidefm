@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import { Button } from '@/components/ui/button';
 import { Play, Pause } from 'lucide-react';
@@ -6,7 +7,7 @@ import { useMediaPlayer } from '@/components/providers/media-player-provider';
 import { usePlausible } from 'next-plausible';
 
 interface ListenBackButtonProps {
-  show: any;
+  show: ShowCardSource;
 }
 
 export function ListenBackButton({ show }: ListenBackButtonProps) {

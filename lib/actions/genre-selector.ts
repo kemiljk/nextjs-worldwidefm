@@ -15,7 +15,7 @@ export async function fetchShowsByGenre(genreId: string, limit: number = 10) {
       return { shows: [], isEmpty: true };
     }
 
-    const transformedShows = response.shows.map((show: any) => {
+    const transformedShows = response.shows.map(show => {
       const transformed = transformShowToViewData(show);
       return {
         ...transformed,
@@ -24,12 +24,15 @@ export async function fetchShowsByGenre(genreId: string, limit: number = 10) {
     });
 
     return { shows: transformedShows, isEmpty: false };
-  } catch (error: any) {
+  } catch (error) {
     // Handle 404s gracefully - genres with no episodes
     const is404 =
-      error?.status === 404 ||
-      error?.message?.includes('404') ||
-      error?.message?.includes('No objects found');
+      error &&
+      typeof error === 'object' &&
+      (('status' in error && error.status === 404) ||
+        ('message' in error &&
+          typeof error.message === 'string' &&
+          /404|No objects found/.test(error.message)));
 
     if (is404) {
       return { shows: [], isEmpty: true };

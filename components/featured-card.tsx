@@ -1,4 +1,5 @@
 'use client';
+import type { ShowCardSource } from '@/lib/show-card-data';
 
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,7 +10,7 @@ import { formatDateShort } from '@/lib/utils';
 import { useMediaPlayer } from './providers/media-player-provider';
 
 interface FeaturedCardProps {
-  show: any;
+  show: ShowCardSource;
   priority?: boolean;
   className?: string;
   href?: string;
@@ -72,13 +73,11 @@ export function FeaturedCard({ show, priority = false, className = '', href }: F
                   <HighlightedText variant='white'>{show.title}</HighlightedText>
                 </h3>
                 <div className='flex flex-wrap mt-4'>
-                  {(show.metadata?.genres || [])
-                    .slice(0, 3)
-                    .map((genre: any, genreIndex: number) => (
-                      <GenreTag key={genre.id || genreIndex} variant='white'>
-                        {genre.title}
-                      </GenreTag>
-                    ))}
+                  {(show.metadata?.genres || []).slice(0, 3).map((genre, genreIndex: number) => (
+                    <GenreTag key={genre.id || genreIndex} variant='white'>
+                      {genre.title}
+                    </GenreTag>
+                  ))}
                 </div>
               </div>
             </div>

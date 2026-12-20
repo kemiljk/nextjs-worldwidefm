@@ -139,24 +139,19 @@ function analyzeEpisodeImages(episodes, allMedia) {
       const imageImgixUrl = image.imgix_url || '';
 
       let found = false;
-      let foundBy = null;
 
       if (image.id && mediaById.has(image.id)) {
         imageReferences.byId++;
         found = true;
-        foundBy = 'id';
       } else if (image.name && mediaByName.has(image.name)) {
         imageReferences.byName++;
         found = true;
-        foundBy = 'name';
       } else if (imageUrl && mediaByUrl.has(imageUrl)) {
         imageReferences.byUrl++;
         found = true;
-        foundBy = 'url';
       } else if (imageImgixUrl && mediaByImgixUrl.has(imageImgixUrl)) {
         imageReferences.byImgixUrl++;
         found = true;
-        foundBy = 'imgix_url';
       }
 
       if (!found) {

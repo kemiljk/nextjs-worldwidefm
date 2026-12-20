@@ -47,7 +47,7 @@ export function getPostThumbnail(post: PostObject, imageSize?: number): string {
     return optimizeImageUrl(post.thumbnail?.imgix_url, width);
   }
   // Check for video_url first (new field), then fall back to youtube_video
-  const videoUrl = (metadata as any).video_url || metadata.youtube_video;
+  const videoUrl = metadata.video_url || metadata.youtube_video;
   const directVideo = metadata.video;
 
   if (videoUrl) {
@@ -77,8 +77,8 @@ export function getPostThumbnail(post: PostObject, imageSize?: number): string {
   }
 
   // Prefer an external image URL (cold storage) if present
-  if ((metadata as any).external_image_url) {
-    return (metadata as any).external_image_url;
+  if (metadata.external_image_url) {
+    return metadata.external_image_url;
   }
 
   return optimizeImageUrl(post.thumbnail?.imgix_url || metadata.image?.imgix_url, width);
@@ -89,7 +89,7 @@ export function getPostVideoUrl(post: PostObject): string | null {
   if (!metadata) return null;
 
   // Check for video_url first (new field), then fall back to youtube_video
-  const videoUrl = (metadata as any).video_url || metadata.youtube_video;
+  const videoUrl = metadata.video_url || metadata.youtube_video;
   if (videoUrl) {
     return videoUrl;
   }
@@ -111,7 +111,7 @@ export function getPostVideoThumbnail(post: PostObject, width: number = 1280): s
   if (!metadata) return null;
 
   // Check for video_url first (new field), then fall back to youtube_video
-  const videoUrl = (metadata as any).video_url || metadata.youtube_video;
+  const videoUrl = metadata.video_url || metadata.youtube_video;
   const directVideo = metadata.video;
 
   if (videoUrl) {

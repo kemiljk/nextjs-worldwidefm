@@ -58,8 +58,8 @@ export default async function GenreDetailPage({
     try {
       const { data: userData } = await getUserData(user.id);
       if (userData?.metadata?.favourite_genres) {
-        const favoriteGenreIds = userData.metadata.favourite_genres.map((g: any) =>
-          typeof g === 'string' ? g : g.id
+        const favoriteGenreIds = userData.metadata.favourite_genres.map(
+          (g: string | { id: string }) => (typeof g === 'string' ? g : g.id)
         );
         isFavorited = favoriteGenreIds.includes(genre.id);
       }

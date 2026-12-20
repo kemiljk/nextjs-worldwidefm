@@ -5,7 +5,7 @@ dotenv.config({ path: '.env.local' });
 
 const cosmic = createBucketClient({
   bucketSlug: process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG || '',
-  readKey: (process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY) || '',
+  readKey: process.env.COSMIC_READ_KEY || process.env.NEXT_PUBLIC_COSMIC_READ_KEY || '',
   writeKey: process.env.COSMIC_WRITE_KEY || '',
 });
 
@@ -13,7 +13,7 @@ async function updateSchema() {
   try {
     console.log('Checking "users" object type...');
     const usersResp = await cosmic.objectTypes.findOne('users');
-    const existingKeys = usersResp.object_type.metafields.map((m: any) => m.key);
+    const existingKeys = usersResp.object_type.metafields.map((m: { key: string }) => m.key);
 
     const requiredFields = [
       {
@@ -45,28 +45,28 @@ async function updateSchema() {
         title: 'Member ID',
         key: 'member_id',
         type: 'text',
-      }
+      },
     ];
 
     const fieldsToAdd = requiredFields.filter(f => !existingKeys.includes(f.key));
 
     if (fieldsToAdd.length > 0) {
-      console.log(`Adding ${fieldsToAdd.length} missing fields to "users":`, fieldsToAdd.map(f => f.key));
-      
-      const updatedMetafields = [
-        ...usersResp.object_type.metafields,
-        ...fieldsToAdd
-      ];
+      console.log(
+        `Adding ${fieldsToAdd.length} missing fields to "users":`,
+        fieldsToAdd.map(f => f.key)
+      );
+
+      const updatedMetafields = [...usersResp.object_type.metafields, ...fieldsToAdd];
 
       await cosmic.objectTypes.updateOne('users', {
-        metafields: updatedMetafields
+        metafields: updatedMetafields,
       });
       console.log('Successfully updated "users" schema.');
     } else {
       console.log('All required Stripe fields already exist in "users" schema.');
     }
-  } catch (e: any) {
-    console.error('Error updating schema:', e.message);
+  } catch (e) {
+    console.error('Error updating schema:', e instanceof Error ? e.message : e);
   }
 }
 

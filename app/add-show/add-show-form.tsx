@@ -348,7 +348,7 @@ export function AddShowForm() {
       let recoveryFileName: string | undefined;
       let recoveryFailureCode: RadioCultFailureCode = 'unknown';
       let pendingAudioRecovery: AudioRecoveryState | null = null;
-      let cosmicImage: any = undefined;
+      let cosmicImage;
 
       console.log('🚀 Starting form submission:', {
         title: values.title,

@@ -2,26 +2,14 @@
 
 import { createContext, useContext, useState, ReactNode, useCallback, useMemo } from 'react';
 
-interface Show {
-  key: string;
-  name: string;
-  url: string;
-  slug: string;
-  pictures: {
-    large: string;
-    medium: string;
-    small: string;
-  };
-  user: {
-    name: string;
-    username: string;
-  };
-  created_time: string;
+interface ArchiveWidget {
+  play?(): void;
+  pause?(): void;
 }
-
+import type { ShowCardSource as Show } from '@/lib/show-card-data';
 interface LiveEvent {
   showName?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface MediaPlayerContextType {
@@ -47,8 +35,8 @@ interface MediaPlayerContextType {
 
   isArchivePlaying: boolean;
 
-  setWidgetRef: (widget: any) => void;
-  widgetRef: any;
+  setWidgetRef: (widget: ArchiveWidget | null) => void;
+  widgetRef: ArchiveWidget | null;
 }
 
 const MediaPlayerContext = createContext<MediaPlayerContextType | undefined>(undefined);
@@ -60,7 +48,7 @@ export function MediaPlayerProvider({ children }: { children: ReactNode }) {
   const [selectedArchiveUrl, setSelectedArchiveUrl] = useState<string | null>(null);
   const [selectedShow, setSelectedShow] = useState<Show | null>(null);
   const [isArchivePlaying, setIsArchivePlaying] = useState(false);
-  const [widgetRef, setWidgetRef] = useState<any>(null);
+  const [widgetRef, setWidgetRef] = useState<ArchiveWidget | null>(null);
 
   const stopAllPlayers = useCallback(() => {
     setIsLivePlaying(false);
@@ -93,7 +81,7 @@ export function MediaPlayerProvider({ children }: { children: ReactNode }) {
     (show: Show) => {
       setIsLivePlaying(false);
       setCurrentLiveEvent(null);
-      setSelectedArchiveUrl(show.url);
+      setSelectedArchiveUrl(show.url ?? null);
       setSelectedShow(show);
       setIsArchivePlaying(true);
       if (widgetRef) {

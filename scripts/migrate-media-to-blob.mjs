@@ -194,62 +194,6 @@ async function fetchAllMedia() {
   return allMedia;
 }
 
-async function findObjectsReferencingMedia(mediaItem) {
-  const filename = mediaItem.name || extractFilename(mediaItem.url);
-  const imgixUrl = mediaItem.imgix_url;
-  const url = mediaItem.url;
-
-  const referencingObjects = [];
-
-  for (const objectType of CONFIG.objectTypesWithImages) {
-    try {
-      let skip = 0;
-      const limit = 100;
-
-      while (true) {
-        const response = await cosmic.objects
-          .find({ type: objectType })
-          .props('id,slug,title,type,metadata')
-          .limit(limit)
-          .skip(skip)
-          .status('any');
-
-        const objects = response.objects || [];
-        if (objects.length === 0) break;
-
-        for (const obj of objects) {
-          const objImageUrl = obj.metadata?.image?.url || obj.metadata?.image?.imgix_url;
-          const objImageName = obj.metadata?.image?.name;
-
-          if (
-            objImageUrl === url ||
-            objImageUrl === imgixUrl ||
-            objImageName === filename ||
-            (objImageUrl && filename && objImageUrl.includes(filename))
-          ) {
-            referencingObjects.push({
-              id: obj.id,
-              slug: obj.slug,
-              title: obj.title,
-              type: obj.type,
-            });
-          }
-        }
-
-        if (objects.length < limit) break;
-        skip += limit;
-      }
-    } catch (error) {
-      // Skip object types that don't exist or have errors
-      if (!error?.message?.includes('Object type not found')) {
-        console.error(`  ⚠️  Error checking ${objectType}: ${error.message}`);
-      }
-    }
-  }
-
-  return referencingObjects;
-}
-
 async function updateObjectWithExternalUrl(obj, blobUrl) {
   try {
     await cosmic.objects.updateOne(obj.id, {

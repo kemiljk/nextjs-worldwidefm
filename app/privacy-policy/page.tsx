@@ -9,8 +9,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function getPrivacyPolicyContent() {
   try {
-    const { cosmic } = await import('@/cosmic/client');
-
     const response = await getPublicObject(
       {
         id: '68b2cb04dea361e2db6caf86',

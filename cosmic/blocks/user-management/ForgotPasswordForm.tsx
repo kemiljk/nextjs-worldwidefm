@@ -9,7 +9,7 @@ import { Label } from '@/cosmic/elements/Label';
 import { Loader2, Mail } from 'lucide-react';
 
 interface ForgotPasswordFormProps {
-  onSubmit: (formData: FormData) => Promise<any>;
+  onSubmit: typeof import('./actions').forgotPassword;
 }
 
 export default function ForgotPasswordForm({ onSubmit }: ForgotPasswordFormProps) {
@@ -34,8 +34,8 @@ export default function ForgotPasswordForm({ onSubmit }: ForgotPasswordFormProps
       }
 
       setSuccess(true);
-    } catch (err: any) {
-      setError(err.message || 'An error occurred');
+    } catch (err) {
+      setError((err instanceof Error && err.message) || 'An error occurred');
     } finally {
       setIsLoading(false);
     }

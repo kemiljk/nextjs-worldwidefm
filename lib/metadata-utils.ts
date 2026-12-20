@@ -1,3 +1,4 @@
+import type { CosmicHomepageData } from './cosmic-types';
 import { Metadata } from 'next';
 import { richTextToPlain } from '@/lib/rich-text';
 
@@ -25,7 +26,7 @@ export function generateBaseMetadata(config: BaseMetadataConfig): Metadata {
   const {
     title,
     description,
-    keywords = DEFAULT_METADATA.defaultKeywords,
+
     image = DEFAULT_METADATA.defaultImage,
     canonical = DEFAULT_METADATA.canonical,
     noIndex = false,
@@ -81,7 +82,7 @@ export function generateBaseMetadata(config: BaseMetadataConfig): Metadata {
   };
 }
 
-export function generateHomepageMetadata(cosmicData?: any): Metadata {
+export function generateHomepageMetadata(cosmicData?: CosmicHomepageData | null): Metadata {
   const baseConfig: BaseMetadataConfig = {
     title: cosmicData?.metadata?.seo?.title || 'Worldwide FM - Independent Radio Station',
     description:
@@ -107,7 +108,15 @@ export function generateHomepageMetadata(cosmicData?: any): Metadata {
   return generateBaseMetadata(baseConfig);
 }
 
-export function generateAboutMetadata(cosmicData?: any): Metadata {
+export function generateAboutMetadata(
+  cosmicData?: {
+    metadata: {
+      seo?: { title?: string };
+      mission_content?: string;
+      hero_image?: { imgix_url: string } | null;
+    };
+  } | null
+): Metadata {
   const baseConfig: BaseMetadataConfig = {
     title: cosmicData?.metadata?.seo?.title || 'About - Worldwide FM',
     description:
@@ -186,7 +195,28 @@ export function generateTermsMetadata(): Metadata {
   });
 }
 
-export function generateShowMetadata(showData: any): Metadata {
+interface MetadataSource {
+  title?: string;
+  status?: string;
+  slug?: string;
+  noIndex?: boolean;
+  metadata?: {
+    description?: string | null;
+    subtitle?: string | null;
+    excerpt?: string | null;
+    image?: { imgix_url?: string } | null;
+    external_image_url?: string | null;
+    categories?: { title: string }[] | null;
+    seo?: {
+      title?: string | null;
+      description?: string | null;
+      og_title?: string | null;
+      og_description?: string | null;
+      og_image?: { imgix_url?: string } | null;
+    } | null;
+  } | null;
+}
+export function generateShowMetadata(showData: MetadataSource | null): Metadata {
   const title = showData?.metadata?.seo?.title || showData?.title || 'Show - Worldwide FM';
   const description =
     showData?.metadata?.description ||
@@ -202,7 +232,7 @@ export function generateShowMetadata(showData: any): Metadata {
   });
 }
 
-export function generatePostMetadata(postData: any): Metadata {
+export function generatePostMetadata(postData: MetadataSource): Metadata {
   const seoTitle = postData?.metadata?.seo?.title;
   const seoDescription = postData?.metadata?.seo?.description;
   const ogTitle = postData?.metadata?.seo?.og_title;
@@ -220,7 +250,7 @@ export function generatePostMetadata(postData: any): Metadata {
     ogImage || postData?.metadata?.external_image_url || postData?.metadata?.image?.imgix_url;
 
   const categoryKeywords =
-    postData?.metadata?.categories?.map((cat: any) => cat.title?.toLowerCase()) || [];
+    postData?.metadata?.categories?.map(cat => cat.title?.toLowerCase()) || [];
   const keywords = [
     'article',
     'music journalism',
@@ -242,7 +272,7 @@ export function generatePostMetadata(postData: any): Metadata {
   });
 }
 
-export function generateVideoMetadata(videoData: any): Metadata {
+export function generateVideoMetadata(videoData: MetadataSource): Metadata {
   const title = videoData?.title || 'Video - Worldwide FM';
   // Captions may be rich text; search results and social cards need plain text.
   const caption = richTextToPlain(videoData?.metadata?.description || '')

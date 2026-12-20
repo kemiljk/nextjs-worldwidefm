@@ -170,7 +170,7 @@ async function findCosmicMediaByUrl(imageUrl) {
     }
 
     return null;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -219,7 +219,7 @@ async function fetchAllEpisodes() {
           allEpisodes.push(...episodes);
           hasMore = episodes.length === CONFIG.batchSize;
           skip += CONFIG.batchSize;
-        } catch (retryError) {
+        } catch {
           console.error(`  ❌ Retry failed, stopping at ${allEpisodes.length} episodes`);
           hasMore = false;
         }

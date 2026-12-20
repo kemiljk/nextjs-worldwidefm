@@ -54,9 +54,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-async function getRelatedEpisodes(takeover: any, limit: number = 12) {
+async function getRelatedEpisodes(
+  takeover: { id: string; metadata?: { genres?: { id: string }[] } },
+  limit: number = 12
+) {
   try {
-    const result: any[] = [];
+    const result: ReturnType<typeof transformShowToViewData>[] = [];
     const excludeIds: string[] = [];
 
     const response = await getEpisodesForShows({
@@ -66,10 +69,10 @@ async function getRelatedEpisodes(takeover: any, limit: number = 12) {
 
     const takeoverShows = (response.shows || []).map(transformShowToViewData);
     result.push(...takeoverShows);
-    excludeIds.push(...takeoverShows.map((s: any) => s.id));
+    excludeIds.push(...takeoverShows.flatMap(s => (s.id ? [s.id] : [])));
 
     if (result.length < limit) {
-      const genreIds = takeover.metadata?.genres?.map((g: any) => g.id).filter(Boolean) || [];
+      const genreIds = takeover.metadata?.genres?.map(g => g.id).filter(Boolean) || [];
       if (genreIds.length > 0) {
         const genreResponse = await getEpisodesForShows({
           genre: genreIds,
@@ -142,14 +145,16 @@ export default async function TakeoverPage({ params }: { params: Promise<{ slug:
               <h1 className='text-h7 font-bold tracking-tight'>{displayName}</h1>
               {takeover.metadata?.genres?.length > 0 && (
                 <div className='flex flex-wrap'>
-                  {takeover.metadata.genres.map((genre: any) => (
-                    <GenreTag
-                      key={genre.id || genre.slug}
-                      href={genre.id ? getGenreLink(genre.id) : undefined}
-                    >
-                      {genre.title || genre.name}
-                    </GenreTag>
-                  ))}
+                  {takeover.metadata.genres.map(
+                    (genre: { id: string; title: string; name?: string; slug: string }) => (
+                      <GenreTag
+                        key={genre.id || genre.slug}
+                        href={genre.id ? getGenreLink(genre.id) : undefined}
+                      >
+                        {genre.title || genre.name}
+                      </GenreTag>
+                    )
+                  )}
                 </div>
               )}
             </div>
@@ -169,17 +174,19 @@ export default async function TakeoverPage({ params }: { params: Promise<{ slug:
               <MapPin className='h-4 w-4 shrink-0' />
               <div className='flex flex-wrap gap-x-1.5 gap-y-1 items-center'>
                 {takeover.metadata?.locations?.length > 0 ? (
-                  takeover.metadata.locations.map((loc: any, i: number) => (
-                    <span
-                      key={loc.id || loc.slug}
-                      className='text-m8 font-mono uppercase tracking-wider'
-                    >
-                      {loc.title}
-                      {i < takeover.metadata.locations.length - 1 && (
-                        <span className='mx-1'>•</span>
-                      )}
-                    </span>
-                  ))
+                  takeover.metadata.locations.map(
+                    (loc: { id: string; title: string; slug: string }, i: number) => (
+                      <span
+                        key={loc.id || loc.slug}
+                        className='text-m8 font-mono uppercase tracking-wider'
+                      >
+                        {loc.title}
+                        {i < takeover.metadata.locations.length - 1 && (
+                          <span className='mx-1'>•</span>
+                        )}
+                      </span>
+                    )
+                  )
                 ) : (
                   <span className='text-m8 font-mono uppercase tracking-wider'>
                     {typeof takeover.metadata.location === 'object'

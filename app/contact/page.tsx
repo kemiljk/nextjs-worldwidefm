@@ -9,8 +9,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function getContactInfo() {
   try {
-    const { cosmic } = await import('@/cosmic/client');
-
     const response = await getPublicObject(
       {
         id: '67e7a9d799cf79c29934d8bc',

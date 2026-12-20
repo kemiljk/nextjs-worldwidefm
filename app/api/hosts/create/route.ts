@@ -18,14 +18,21 @@ export async function POST(request: NextRequest) {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
 
-    const createData: any = {
+    const createData: {
+      title: string;
+      slug: string;
+      type: string;
+      status: string;
+      metadata?: Record<string, unknown>;
+      thumbnail?: string;
+    } = {
       type: 'regular-hosts',
       title: validatedData.name,
       slug: slug,
       status: 'published',
     };
 
-    const metadata: any = {};
+    const metadata: Record<string, unknown> = {};
 
     if (validatedData.description) {
       metadata.description = validatedData.description;

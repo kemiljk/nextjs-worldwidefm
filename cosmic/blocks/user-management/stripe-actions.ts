@@ -29,8 +29,10 @@ export async function createStripePortalSession(userId: string) {
     });
 
     return { url: session.url };
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error creating portal session:', error);
-    return { error: error.message || 'Failed to create portal session' };
+    return {
+      error: (error instanceof Error && error.message) || 'Failed to create portal session',
+    };
   }
 }

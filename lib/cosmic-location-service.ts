@@ -22,7 +22,7 @@ export async function getCosmicLocations(): Promise<CosmicLocation[]> {
       throw new Error('Invalid response format from Cosmic API');
     }
 
-    return response.objects.map((location: any) => ({
+    return response.objects.map(location => ({
       slug: location.slug,
       title: location.title,
       type: 'locations' as const,
