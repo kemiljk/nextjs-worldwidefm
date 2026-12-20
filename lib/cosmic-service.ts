@@ -1,13 +1,7 @@
 import 'server-only';
-import { createBucketClient } from '@cosmicjs/sdk';
-import { getCosmicReadKey } from './cosmic-server-env';
-import { CosmicResponse, RadioShowObject, PostObject } from './cosmic-config';
+import type { RadioShowObject } from './cosmic-config';
 import { extractDatePart } from './date-utils';
-
-const cosmic = createBucketClient({
-  bucketSlug: process.env.NEXT_PUBLIC_COSMIC_BUCKET_SLUG as string,
-  readKey: getCosmicReadKey() as string,
-});
+import { getPublicObjects } from './cosmic-public';
 
 export interface TimelineItem {
   year: string;
@@ -174,25 +168,13 @@ export async function getRadioShows(
       };
     }
 
-    const response =
-      typeof window === 'undefined' && (!params.status || params.status === 'published')
-        ? await (
-            await import('./public-content.server')
-          ).fetchPublicContent(query, {
-            props: params.props || 'id,slug,title,metadata,type',
-            limit: params.limit || 10,
-            skip: params.skip || 0,
-            sort: params.sort || '-metadata.broadcast_date',
-            depth: params.depth ?? 2,
-          })
-        : await cosmic.objects
-            .find(query)
-            .props(params.props || 'id,slug,title,metadata,type')
-            .limit(params.limit || 10)
-            .skip(params.skip || 0)
-            .sort(params.sort || '-metadata.broadcast_date')
-            .depth(params.depth ?? 2);
-
+    const response = await getPublicObjects(query, {
+      props: params.props || 'id,slug,title,metadata,type',
+      limit: params.limit || 10,
+      skip: params.skip || 0,
+      sort: params.sort || '-metadata.broadcast_date',
+      depth: params.depth ?? 2,
+    });
     return {
       objects: response.objects || [],
       total: response.total || 0,
@@ -210,126 +192,3 @@ export async function getRadioShows(
 }
 
 export { transformShowToViewData } from './transform-show-to-view-data';
-
-export async function getEditorialHomepage(): Promise<unknown> {
-  try {
-    const response = await cosmic.objects
-      .findOne({
-        type: 'editorial-homepage',
-        slug: 'editorial',
-      })
-      .props('id,slug,title,metadata')
-      .depth(2);
-
-    return response;
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        name: error.name,
-      });
-    }
-    throw error;
-  }
-}
-
-export async function getPosts(
-  params: {
-    id?: string;
-    limit?: number;
-    skip?: number;
-    sort?: string;
-    status?: string;
-    featured?: boolean;
-    post_type?: 'article' | 'video' | 'event';
-  } = {}
-): Promise<CosmicResponse<PostObject>> {
-  try {
-    const query: Record<string, unknown> = {
-      type: 'posts',
-      status: params.status || 'published',
-    };
-
-    if (params.featured) {
-      query['metadata.featured_on_homepage'] = true;
-    }
-
-    if (params.post_type) {
-      query['metadata.post_type'] = params.post_type;
-    }
-
-    const response = await cosmic.objects
-      .find(query)
-      .props('id,slug,title,metadata,type')
-      .limit(params.limit || 10)
-      .skip(params.skip || 0)
-      .sort(params.sort || '-created_at')
-      .depth(1);
-
-    return response;
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        name: error.name,
-      });
-    }
-    throw error;
-  }
-}
-
-export async function getAboutPage(): Promise<AboutPage | null> {
-  const { object } = await cosmic.objects
-    .findOne({
-      type: 'about',
-      slug: 'about',
-    })
-    .props('metadata')
-    .depth(2);
-
-  return object ?? null;
-}
-
-export async function getHosts(
-  params: {
-    limit?: number;
-    skip?: number;
-    sort?: string;
-    status?: string;
-  } = {}
-): Promise<{ objects: unknown[]; total: number }> {
-  try {
-    const response = await cosmic.objects
-      .find({
-        type: 'regular-hosts',
-        status: params.status || 'published',
-      })
-      .props('id,slug,title,content,metadata')
-      .limit(params.limit || 50)
-      .skip(params.skip || 0)
-      .sort(params.sort || 'title')
-      .depth(1);
-
-    return {
-      objects: response.objects || [],
-      total: response.total || 0,
-    };
-  } catch (error) {
-    console.error('Error fetching hosts:', error);
-    throw error;
-  }
-}
-
-export async function getMembershipPage(): Promise<MembershipPage | null> {
-  const { object } = await cosmic.objects
-    .findOne({
-      type: 'memberships',
-      slug: 'membership',
-    })
-    .props('slug,title,content,metadata,type')
-    .depth(1);
-
-  return object ?? null;
-}

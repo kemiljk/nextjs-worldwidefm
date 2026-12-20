@@ -1,4 +1,4 @@
-import { cosmic } from './cosmic-config';
+import { getPublicObjects } from './cosmic-public';
 
 export interface CosmicHost {
   id: string;
@@ -14,20 +14,11 @@ export interface CosmicHost {
 
 export async function getCosmicHosts(): Promise<CosmicHost[]> {
   try {
-    const response = await cosmic.objects
-      .find({
-        type: 'regular-hosts',
-        status: 'published',
-      })
-      .limit(1000)
-      .props('id,slug,title,type,metadata')
-      .depth(1);
-
-    if (!response.objects || !Array.isArray(response.objects)) {
-      throw new Error('Invalid response format from Cosmic API');
-    }
-
-    return response.objects.map(host => ({
+    const response = await getPublicObjects(
+      { type: 'regular-hosts' },
+      { limit: 1000, props: 'id,slug,title,type,metadata', depth: 1 }
+    );
+    return response.objects.map((host: CosmicHost) => ({
       id: host.id,
       slug: host.slug,
       title: host.title,

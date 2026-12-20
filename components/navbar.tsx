@@ -10,7 +10,7 @@ import DiscordButton from './discord-button';
 import Logo from './logo';
 import { SearchButton } from './search/search-button';
 import { useAuth } from '@/cosmic/blocks/user-management/AuthContext';
-import { getUserData } from '@/cosmic/blocks/user-management/actions';
+
 import clsx from 'clsx';
 import { SocialIcons } from './social-icons';
 import type { ResolvedSocialLink } from '@/lib/social-links';
@@ -35,30 +35,14 @@ interface NavbarProps {
 
 export default function Navbar({ navItems, initialUser = null, socialLinks = [] }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [userData, setUserData] = useState<{
-    metadata?: {
-      avatar?: { imgix_url?: string; url?: string };
-      first_name?: string;
-      last_name?: string;
-    };
-  } | null>(null);
   const { user: contextUser } = useAuth();
   const user = contextUser ?? initialUser;
-  const userId = user?.id;
-
-  useEffect(() => {
-    if (userId) {
-      getUserData(userId)
-        .then(response => {
-          if (response.data) {
-            setUserData(response.data);
-          }
-        })
-        .catch(error => console.error('Error fetching user data:', error));
-    } else {
-      setUserData(null);
-    }
-  }, [userId]);
+  const avatar =
+    typeof user?.image === 'string' && user.image
+      ? user.image +
+        (user.image.includes('?') ? '&' : '?') +
+        'w=48&h=48&fit=crop&auto=format,compress'
+      : undefined;
 
   useEffect(() => {
     const handleResize = () => {
@@ -125,14 +109,7 @@ export default function Navbar({ navItems, initialUser = null, socialLinks = [] 
                     {'showAsAvatar' in item && item.showAsAvatar && user ? (
                       <div className='flex items-center gap-2'>
                         <Avatar className='h-6 w-6 border border-almostblack dark:border-white'>
-                          <AvatarImage
-                            src={
-                              userData?.metadata?.avatar?.imgix_url
-                                ? `${userData.metadata.avatar.imgix_url}?w=48&h=48&fit=crop&auto=format,compress`
-                                : user.image
-                            }
-                            alt='Profile'
-                          />
+                          <AvatarImage src={avatar} alt='Profile' />
                           <AvatarFallback>
                             <User className='h-4 w-4' />
                           </AvatarFallback>
@@ -228,14 +205,7 @@ export default function Navbar({ navItems, initialUser = null, socialLinks = [] 
                         {'showAsAvatar' in item && item.showAsAvatar && user ? (
                           <div className='flex items-center gap-3'>
                             <Avatar className='h-6 w-6 border border-almostblack dark:border-white'>
-                              <AvatarImage
-                                src={
-                                  userData?.metadata?.avatar?.imgix_url
-                                    ? `${userData.metadata.avatar.imgix_url}?w=48&h=48&fit=crop&auto=format,compress`
-                                    : user.image
-                                }
-                                alt='Profile'
-                              />
+                              <AvatarImage src={avatar} alt='Profile' />
                               <AvatarFallback>
                                 <User className='h-3 w-3' />
                               </AvatarFallback>

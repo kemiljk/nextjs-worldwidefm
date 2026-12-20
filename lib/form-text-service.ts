@@ -1,12 +1,15 @@
-import { cosmic } from './cosmic-config';
+import { getPublicObject } from './cosmic-public';
 import type { FormTexts } from './form-text-defaults';
 
 export async function getFormTexts(): Promise<FormTexts> {
   try {
-    const response = await cosmic.objects.findOne({
-      type: 'add-show-form',
-      slug: 'add-show-form',
-    });
+    const response = await getPublicObject(
+      {
+        type: 'add-show-form',
+        slug: 'add-show-form',
+      },
+      { props: 'metadata', depth: 0 }
+    );
 
     if (!response?.object) {
       console.warn('Add Show Form singleton not found in Cosmic');

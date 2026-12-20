@@ -1,3 +1,4 @@
+import * as fc from 'fast-check';
 import { expect, mock, test } from 'bun:test';
 const read = mock(async (_params: unknown) => ({
   shows: [
@@ -33,4 +34,24 @@ test('equivalent filters share parameters and cards retain playback without arti
   expect(response.total).toBe(21);
   expect(response.shows[0].url).toBe('https://www.mixcloud.com/worldwidefm/example/');
   expect(JSON.stringify(response)).not.toContain('private-to-detail-payload');
+});
+
+test('cfa4e06 — invalid paging and oversized filters never trigger a Cosmic read', async () => {
+  read.mockClear();
+  await fc.assert(
+    fc.asyncProperty(
+      fc.oneof(
+        fc.integer({ max: 0 }).map(limit => ({ limit })),
+        fc.integer({ min: 101 }).map(limit => ({ limit })),
+        fc.integer({ max: -1 }).map(offset => ({ offset })),
+        fc.integer({ min: 100001 }).map(offset => ({ offset })),
+        fc.integer({ min: 101, max: 300 }).map(n => ({ genre: Array(n).fill('jazz') as string[] })),
+        fc.integer({ min: 201, max: 400 }).map(n => ({ searchTerm: 'a'.repeat(n) }))
+      ),
+      async input => {
+        await expect(getPublicEpisodeCards(input)).rejects.toThrow();
+        expect(read).not.toHaveBeenCalled();
+      }
+    )
+  );
 });

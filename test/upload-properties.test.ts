@@ -1,3 +1,4 @@
+import { normalizeAudioMimeType } from '@/lib/radiocult-upload';
 import { expect, test } from 'bun:test';
 import * as fc from 'fast-check';
 import { BASE_INPUT } from './model/upload-master-model';
@@ -193,6 +194,30 @@ test('94ee802 — publication follows the end of the programme across midnight',
         expect(
           Date.parse(buildMixcloudPublishDate('2099-01-14', hour + ':00', String(minutes))!)
         ).toBe(start + minutes * 60000);
+      }
+    )
+  );
+});
+
+test('3b754f0 — a supported file extension determines the upload type despite inconsistent browser MIME hints', () => {
+  const types = {
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    ogg: 'audio/ogg',
+    aac: 'audio/aac',
+    m4a: 'audio/mp4',
+    mp4: 'audio/mp4',
+    flac: 'audio/flac',
+  };
+  fc.assert(
+    fc.property(
+      fc.string(),
+      fc.constantFrom('', 'application/octet-stream', 'audio/mp3', 'audio/wav'),
+      (title, hint) => {
+        for (const [ext, mime] of Object.entries(types)) {
+          for (const suffix of [ext, ext.toUpperCase()])
+            expect(normalizeAudioMimeType(title + '.master.' + suffix, hint)).toBe(mime);
+        }
       }
     )
   );

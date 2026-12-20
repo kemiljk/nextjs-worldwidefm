@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { DashboardSectionShows } from '@/components/dashboard/dashboard-section-shows';
 import { ListenLaterClient } from '@/components/dashboard/listen-later-client';
 import { EmptyState } from '@/components/dashboard/empty-state';
-import type { GenreObject, HostObject } from '@/lib/cosmic-config';
+import type { FilterItem } from '@/lib/filter-types';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ForYouClient } from '@/components/for-you-client';
@@ -34,11 +34,11 @@ interface DashboardClientProps {
       listen_later?: (string | { id?: string; _id?: string })[];
     };
   };
-  allGenres: GenreObject[];
-  allHosts: HostObject[];
-  canonicalGenres: { slug: string; title: string }[];
-  favouriteGenres: GenreObject[];
-  favouriteHosts: HostObject[];
+  allGenres: FilterItem[];
+  allHosts: FilterItem[];
+
+  favouriteGenres: FilterItem[];
+  favouriteHosts: FilterItem[];
   scheduleItems: ScheduleShow[];
   scheduleReminders: ScheduleReminderPreference[];
 }
@@ -64,11 +64,11 @@ export default function DashboardClient({
 
   const [optimisticGenres, addOptimisticGenres] = useOptimistic(
     favouriteGenres,
-    (state, newGenres: GenreObject[]) => [...state, ...newGenres]
+    (state, newGenres: FilterItem[]) => [...state, ...newGenres]
   );
   const [optimisticHosts, addOptimisticHosts] = useOptimistic(
     favouriteHosts,
-    (state, newHosts: HostObject[]) => [...state, ...newHosts]
+    (state, newHosts: FilterItem[]) => [...state, ...newHosts]
   );
 
   const [optimisticGenresRemove, removeOptimisticGenre] = useOptimistic(
@@ -190,11 +190,7 @@ export default function DashboardClient({
     },
   };
 
-  const renderFavouriteBadge = (
-    item: GenreObject | HostObject,
-    onRemove: () => void,
-    type: 'genre' | 'host'
-  ) => (
+  const renderFavouriteBadge = (item: FilterItem, onRemove: () => void, type: 'genre' | 'host') => (
     <span
       key={item.id}
       className='inline-flex items-center border border-almostblack dark:border-white rounded-none px-2.5 py-1 text-[12px] font-mono uppercase text-almostblack dark:text-white'

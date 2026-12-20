@@ -1,3 +1,4 @@
+import { getPublicObject, getPublicObjects } from './cosmic-public';
 import { cosmic } from './cosmic-config';
 import { EpisodeObject } from './cosmic-types';
 import { withRetry } from './cosmic-retry';
@@ -53,128 +54,16 @@ function getThirtyDaysAgoDateString(): string {
   return thirtyDaysAgo.toISOString().slice(0, 10);
 }
 
-async function fetchEpisodesFromCosmic(
-  query: Record<string, unknown>,
-  baseLimit: number,
-  offset: number,
-  sort: string = '-metadata.broadcast_date'
-): Promise<{ objects: EpisodeObject[]; total: number }> {
-  if (typeof window === 'undefined') {
-    const { fetchEpisodesFromCosmic: fetchEpisodesCached } =
-      await import('./episode-service.server');
-    return fetchEpisodesCached(query, baseLimit, offset, sort);
-  }
-
-  const response = await cosmic.objects
-    .find(query)
-    .props(EPISODE_PROPS)
-    .limit(baseLimit)
-    .skip(offset)
-    .sort(sort)
-    .depth(1);
-
-  return {
-    objects: response.objects || [],
-    total: response.total || 0,
-  };
-}
-
-async function fetchRandomEpisodesFromCosmic(
-  query: Record<string, unknown>,
-  fetchLimit: number
-): Promise<EpisodeObject[]> {
-  if (typeof window === 'undefined') {
-    const { fetchRandomEpisodesFromCosmic: fetchRandomCached } =
-      await import('./episode-service.server');
-    return fetchRandomCached(query, fetchLimit);
-  }
-
-  const response = await cosmic.objects.find(query).props(EPISODE_PROPS).limit(fetchLimit).depth(1);
-
-  return response.objects || [];
-}
-
 export async function getEpisodes(params: EpisodeParams = {}): Promise<EpisodeResponse> {
   const baseLimit = params.limit || SEARCH_PAGE_SIZE;
   const offset = params.offset || 0;
   const yesterdayStr = getYesterdayDateString();
 
-  try {
-    if (params.random) {
-      try {
-        const query: Record<string, unknown> = {
-          type: 'episode',
-          status: 'published',
-        };
-
-        if (params.genre) {
-          const genres = Array.isArray(params.genre) ? params.genre : [params.genre];
-          const validGenres = genres.filter(Boolean);
-          if (validGenres.length > 0) {
-            query['metadata.genres'] = { $in: validGenres };
-          }
-        }
-
-        if (params.location) {
-          const locations = Array.isArray(params.location) ? params.location : [params.location];
-          query['metadata.locations'] = { $in: locations };
-        }
-
-        // Exclude future broadcast dates and episodes from today (1-day delay)
-        query['metadata.broadcast_date'] = { $lte: yesterdayStr };
-
-        if (params.listenBackOnly) {
-          query['metadata.player'] = { $regex: '\\S' };
-        }
-
-        const fetchLimit = Math.min(baseLimit * 5, 200);
-        const episodes = await fetchRandomEpisodesFromCosmic(query, fetchLimit);
-
-        const shuffled = [...episodes].sort(() => Math.random() - 0.5);
-        const randomEpisodes = shuffled.slice(0, baseLimit);
-
-        return {
-          episodes: randomEpisodes,
-          total: randomEpisodes.length,
-          hasNext: false,
-        };
-      } catch (error: unknown) {
-        // Handle 404s gracefully - genres/locations with no episodes are expected
-        const is404 =
-          (error &&
-            typeof error === 'object' &&
-            'status' in error &&
-            (error as { status: number }).status === 404) ||
-          (error &&
-            typeof error === 'object' &&
-            'message' in error &&
-            typeof (error as { message: unknown }).message === 'string' &&
-            ((error as { message: string }).message.includes('404') ||
-              (error as { message: string }).message.includes('No objects found')));
-        if (is404) {
-          return {
-            episodes: [],
-            total: 0,
-            hasNext: false,
-          };
-        }
-        throw error;
-      }
-    }
-
+  if (params.random) {
     const query: Record<string, unknown> = {
       type: 'episode',
       status: 'published',
     };
-
-    if (params.exclude_ids && params.exclude_ids.length > 0) {
-      query.id = { $nin: params.exclude_ids };
-    }
-
-    // Opt-in for Latest Shows; filter before pagination to keep its slots filled.
-    if (params.listenBackOnly) {
-      query['metadata.player'] = { $regex: '\\S' };
-    }
 
     if (params.genre) {
       const genres = Array.isArray(params.genre) ? params.genre : [params.genre];
@@ -189,93 +78,122 @@ export async function getEpisodes(params: EpisodeParams = {}): Promise<EpisodeRe
       query['metadata.locations'] = { $in: locations };
     }
 
-    if (params.host) {
-      if (params.host === '*') {
-        query['metadata.regular_hosts'] = { $exists: true, $ne: [] };
-      } else {
-        const hosts = Array.isArray(params.host) ? params.host : [params.host];
-        query['metadata.regular_hosts'] = { $in: hosts };
-      }
+    // Exclude future broadcast dates and episodes from today (1-day delay)
+    query['metadata.broadcast_date'] = { $lte: yesterdayStr };
+
+    if (params.listenBackOnly) {
+      query['metadata.player'] = { $regex: '\\S' };
     }
 
-    if (params.takeover) {
-      if (params.takeover === '*') {
-        query['metadata.takeovers'] = { $exists: true, $ne: [] };
-      } else {
-        const takeovers = Array.isArray(params.takeover) ? params.takeover : [params.takeover];
-        query['metadata.takeovers.id'] = { $in: takeovers };
-      }
-    }
+    const fetchLimit = Math.min(baseLimit * 5, 200);
+    const { objects: episodes } = await getPublicObjects(query, {
+      props: EPISODE_PROPS,
+      limit: fetchLimit,
+      depth: 1,
+    });
 
-    if (params.showType) {
-      const showTypes = Array.isArray(params.showType) ? params.showType : [params.showType];
-      query['metadata.type.id'] = { $in: showTypes };
-    }
-
-    if (params.searchTerm) {
-      applySearchToQuery(query, String(params.searchTerm));
-    }
-
-    if (params.broadcastDate) {
-      query['metadata.broadcast_date'] = params.broadcastDate;
-    } else if (params.upcoming) {
-      const todayStr = new Date().toISOString().slice(0, 10);
-      query['metadata.broadcast_date'] = { $gt: todayStr };
-    } else if (params.isNew) {
-      const thirtyDaysAgoStr = getThirtyDaysAgoDateString();
-      query['metadata.broadcast_date'] = {
-        $gte: thirtyDaysAgoStr,
-        $lte: yesterdayStr,
-      };
-    } else {
-      query['metadata.broadcast_date'] = { $lte: yesterdayStr };
-    }
-
-    const sort =
-      params.sort ||
-      (params.broadcastDate
-        ? 'metadata.broadcast_time'
-        : params.upcoming
-          ? 'metadata.broadcast_date'
-          : '-metadata.broadcast_date');
-
-    const { objects: episodes, total: totalCount } = await fetchEpisodesFromCosmic(
-      query,
-      baseLimit,
-      offset,
-      sort
-    );
-
-    const total = totalCount || episodes.length;
-    const hasNext = episodes.length === baseLimit && offset + baseLimit < total;
+    const shuffled = [...episodes].sort(() => Math.random() - 0.5);
+    const randomEpisodes = shuffled.slice(0, baseLimit);
 
     return {
-      episodes,
-      total,
-      hasNext,
-    };
-  } catch (error: unknown) {
-    if (typeof window === 'undefined') throw error;
-    // Don't log 404s as errors - they're expected when no episodes match the query
-    const is404 =
-      (error &&
-        typeof error === 'object' &&
-        'status' in error &&
-        (error as { status: number }).status === 404) ||
-      (error &&
-        typeof error === 'object' &&
-        'message' in error &&
-        typeof (error as { message: unknown }).message === 'string' &&
-        (error as { message: string }).message.includes('404'));
-    if (!is404) {
-      console.error('Error fetching episodes:', error || 'Unknown error');
-    }
-    return {
-      episodes: [],
-      total: 0,
+      episodes: randomEpisodes,
+      total: randomEpisodes.length,
       hasNext: false,
     };
   }
+
+  const query: Record<string, unknown> = {
+    type: 'episode',
+    status: 'published',
+  };
+
+  if (params.exclude_ids && params.exclude_ids.length > 0) {
+    query.id = { $nin: params.exclude_ids };
+  }
+
+  // Opt-in for Latest Shows; filter before pagination to keep its slots filled.
+  if (params.listenBackOnly) {
+    query['metadata.player'] = { $regex: '\\S' };
+  }
+
+  if (params.genre) {
+    const genres = Array.isArray(params.genre) ? params.genre : [params.genre];
+    const validGenres = genres.filter(Boolean);
+    if (validGenres.length > 0) {
+      query['metadata.genres'] = { $in: validGenres };
+    }
+  }
+
+  if (params.location) {
+    const locations = Array.isArray(params.location) ? params.location : [params.location];
+    query['metadata.locations'] = { $in: locations };
+  }
+
+  if (params.host) {
+    if (params.host === '*') {
+      query['metadata.regular_hosts'] = { $exists: true, $ne: [] };
+    } else {
+      const hosts = Array.isArray(params.host) ? params.host : [params.host];
+      query['metadata.regular_hosts'] = { $in: hosts };
+    }
+  }
+
+  if (params.takeover) {
+    if (params.takeover === '*') {
+      query['metadata.takeovers'] = { $exists: true, $ne: [] };
+    } else {
+      const takeovers = Array.isArray(params.takeover) ? params.takeover : [params.takeover];
+      query['metadata.takeovers.id'] = { $in: takeovers };
+    }
+  }
+
+  if (params.showType) {
+    const showTypes = Array.isArray(params.showType) ? params.showType : [params.showType];
+    query['metadata.type.id'] = { $in: showTypes };
+  }
+
+  if (params.searchTerm) {
+    applySearchToQuery(query, String(params.searchTerm));
+  }
+
+  if (params.broadcastDate) {
+    query['metadata.broadcast_date'] = params.broadcastDate;
+  } else if (params.upcoming) {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    query['metadata.broadcast_date'] = { $gt: todayStr };
+  } else if (params.isNew) {
+    const thirtyDaysAgoStr = getThirtyDaysAgoDateString();
+    query['metadata.broadcast_date'] = {
+      $gte: thirtyDaysAgoStr,
+      $lte: yesterdayStr,
+    };
+  } else {
+    query['metadata.broadcast_date'] = { $lte: yesterdayStr };
+  }
+
+  const sort =
+    params.sort ||
+    (params.broadcastDate
+      ? 'metadata.broadcast_time'
+      : params.upcoming
+        ? 'metadata.broadcast_date'
+        : '-metadata.broadcast_date');
+
+  const { objects: episodes, total: totalCount } = await getPublicObjects(query, {
+    props: EPISODE_PROPS,
+    limit: baseLimit,
+    skip: offset,
+    sort,
+    depth: 1,
+  });
+  const total = totalCount || episodes.length;
+  const hasNext = episodes.length === baseLimit && offset + baseLimit < total;
+
+  return {
+    episodes,
+    total,
+    hasNext,
+  };
 }
 
 export async function getEpisodesForShows(params: EpisodeParams = {}): Promise<{
@@ -289,26 +207,6 @@ export async function getEpisodesForShows(params: EpisodeParams = {}): Promise<{
     shows: result.episodes,
     total: result.total,
     hasNext: result.hasNext,
-  };
-}
-
-async function fetchRegularHostsFromCosmic(
-  query: Record<string, unknown>,
-  limit: number,
-  offset: number
-): Promise<{ objects: EpisodeObject[]; total: number }> {
-  const response = await cosmic.objects
-    .find(query)
-    .props(
-      'id,slug,title,type,content,metadata.image,metadata.external_image_url,metadata.description,metadata.genres,metadata.locations'
-    )
-    .limit(limit)
-    .skip(offset)
-    .depth(1);
-
-  return {
-    objects: response.objects || [],
-    total: response.total || 0,
   };
 }
 
@@ -345,12 +243,13 @@ export async function getRegularHosts(
       query.title = { $regex: `^${letter}`, $options: 'i' };
     }
 
-    const { objects: shows, total: totalCount } = await fetchRegularHostsFromCosmic(
-      query,
+    const { objects: shows, total: totalCount } = await getPublicObjects(query, {
+      props:
+        'id,slug,title,type,content,metadata.image,metadata.external_image_url,metadata.description,metadata.genres,metadata.locations',
       limit,
-      offset
-    );
-
+      skip: offset,
+      depth: 1,
+    });
     const total = totalCount || shows.length;
     const hasNext = shows.length === limit && offset + limit < total;
 
@@ -359,26 +258,6 @@ export async function getRegularHosts(
     console.error('Error fetching regular hosts:', error);
     return { shows: [], total: 0, hasNext: false };
   }
-}
-
-async function fetchTakeoversFromCosmic(
-  query: Record<string, unknown>,
-  limit: number,
-  offset: number
-): Promise<{ objects: EpisodeObject[]; total: number }> {
-  const response = await cosmic.objects
-    .find(query)
-    .props(
-      'id,slug,title,type,content,metadata.image,metadata.external_image_url,metadata.description,metadata.regular_hosts'
-    )
-    .limit(limit)
-    .skip(offset)
-    .depth(1);
-
-  return {
-    objects: response.objects || [],
-    total: response.total || 0,
-  };
 }
 
 export async function getTakeovers(
@@ -417,12 +296,13 @@ export async function getTakeovers(
 
     applySearchToQuery(query, searchTerm);
 
-    const { objects: shows, total: totalCount } = await fetchTakeoversFromCosmic(
-      query,
+    const { objects: shows, total: totalCount } = await getPublicObjects(query, {
+      props:
+        'id,slug,title,type,content,metadata.image,metadata.external_image_url,metadata.description,metadata.regular_hosts',
       limit,
-      offset
-    );
-
+      skip: offset,
+      depth: 1,
+    });
     const total = totalCount || shows.length;
     const hasNext = shows.length === limit && offset + limit < total;
 
@@ -533,136 +413,34 @@ export async function getEpisodeBySlug(
   slug: string,
   options: { includeDrafts?: boolean } = {}
 ): Promise<EpisodeObject | null> {
-  if (typeof window === 'undefined') {
-    if (options.includeDrafts) return fetchEpisodeBySlugFromCosmic(slug, options);
-    const { fetchEpisodeBySlugFromCosmic: fetchPublishedEpisode } =
-      await import('./episode-service.server');
-    const episode = await fetchPublishedEpisode(slug, false);
-    if (episode) {
-      return episode;
-    }
-
-    const normalizedSlug = normalizeSlug(slug);
-    if (normalizedSlug !== slug) {
-      return fetchPublishedEpisode(normalizedSlug, false);
-    }
-
-    return null;
-  }
-
-  const episode = await fetchEpisodeBySlugFromCosmic(slug, options);
-  if (episode) {
-    return episode;
-  }
-
-  const normalizedSlug = normalizeSlug(slug);
-  if (normalizedSlug !== slug) {
-    return fetchEpisodeBySlugFromCosmic(normalizedSlug, options);
-  }
-
-  return null;
+  // Keep preview requests out of both public caching layers.
+  if (options.includeDrafts) return fetchEpisodeBySlugFromCosmic(slug, options);
+  const read = async (value: string) =>
+    (
+      await getPublicObject(
+        { type: 'episode', slug: value },
+        { props: EPISODE_DETAIL_PROPS, depth: 1 }
+      )
+    ).object as EpisodeObject | null;
+  const episode = await read(slug);
+  if (episode) return episode;
+  const normalized = normalizeSlug(slug);
+  return normalized === slug ? null : read(normalized);
 }
 
-async function fetchRelatedByHost(
+// Share one ranked candidate list across every episode in a group. Removing the
+// current ID can cost one slot at most, so fetching one spare preserves the limit.
+async function relatedCandidates(
   episodeId: string,
-  hostIds: string[],
   limit: number,
-  todayStr: string
+  today: string,
+  filter: Record<string, unknown> = {}
 ): Promise<EpisodeObject[]> {
-  const response = await withRetry(
-    async () =>
-      cosmic.objects
-        .find({
-          type: 'episode',
-          status: 'published',
-          id: { $ne: episodeId },
-          'metadata.regular_hosts': { $in: hostIds },
-          'metadata.broadcast_date': { $lte: todayStr },
-        })
-        .props(RELATED_EPISODE_PROPS)
-        .limit(limit)
-        .sort('-metadata.broadcast_date')
-        .depth(2),
-    'related:host'
+  const { objects } = await getPublicObjects(
+    { type: 'episode', 'metadata.broadcast_date': { $lte: today }, ...filter },
+    { props: RELATED_EPISODE_PROPS, limit: limit + 1, sort: '-metadata.broadcast_date', depth: 2 }
   );
-
-  return response.objects || [];
-}
-
-async function fetchRelatedByGenre(
-  excludeIds: string[],
-  genreIds: string[],
-  limit: number,
-  todayStr: string
-): Promise<EpisodeObject[]> {
-  const response = await withRetry(
-    async () =>
-      cosmic.objects
-        .find({
-          type: 'episode',
-          status: 'published',
-          id: { $nin: excludeIds },
-          'metadata.genres': { $in: genreIds },
-          'metadata.broadcast_date': { $lte: todayStr },
-        })
-        .props(RELATED_EPISODE_PROPS)
-        .limit(limit)
-        .sort('-metadata.broadcast_date')
-        .depth(2),
-    'related:genre'
-  );
-
-  return response.objects || [];
-}
-
-async function fetchRelatedByTakeover(
-  episodeId: string,
-  takeoverIds: string[],
-  limit: number,
-  todayStr: string
-): Promise<EpisodeObject[]> {
-  const response = await withRetry(
-    async () =>
-      cosmic.objects
-        .find({
-          type: 'episode',
-          status: 'published',
-          id: { $ne: episodeId },
-          'metadata.takeovers.id': { $in: takeoverIds },
-          'metadata.broadcast_date': { $lte: todayStr },
-        })
-        .props(RELATED_EPISODE_PROPS)
-        .limit(limit)
-        .sort('-metadata.broadcast_date')
-        .depth(2),
-    'related:takeover'
-  );
-
-  return response.objects || [];
-}
-
-async function fetchRecentEpisodes(
-  excludeIds: string[],
-  limit: number,
-  todayStr: string
-): Promise<EpisodeObject[]> {
-  const response = await withRetry(
-    async () =>
-      cosmic.objects
-        .find({
-          type: 'episode',
-          status: 'published',
-          id: { $nin: excludeIds },
-          'metadata.broadcast_date': { $lte: todayStr },
-        })
-        .props(RELATED_EPISODE_PROPS)
-        .limit(limit)
-        .sort('-metadata.broadcast_date')
-        .depth(2),
-    'related:recent'
-  );
-
-  return response.objects || [];
+  return objects.filter((episode: EpisodeObject) => episode.id !== episodeId).slice(0, limit);
 }
 
 /**
@@ -690,7 +468,9 @@ export async function getRelatedEpisodes(
     // more useful than filling it with unrelated episodes under the same heading.
     if (takeoverIds?.length) {
       try {
-        const episodes = await fetchRelatedByTakeover(episodeId, takeoverIds, limit, todayStr);
+        const episodes = await relatedCandidates(episodeId, limit, todayStr, {
+          'metadata.takeovers.id': { $in: takeoverIds },
+        });
         if (episodes.length) return { episodes, matchType: 'takeover' };
       } catch (error) {
         console.warn('Error fetching episodes by takeover:', error);
@@ -699,23 +479,27 @@ export async function getRelatedEpisodes(
 
     if (hostIds?.length) {
       try {
-        const episodes = await fetchRelatedByHost(episodeId, hostIds, limit, todayStr);
+        const episodes = await relatedCandidates(episodeId, limit, todayStr, {
+          'metadata.regular_hosts': { $in: hostIds },
+        });
         if (episodes.length) return { episodes, matchType: 'host' };
       } catch (error) {
         console.warn('Error fetching episodes by host:', error);
       }
     }
 
-    for (const genreId of genreIds || []) {
+    for (const genreId of new Set(genreIds)) {
       try {
-        const episodes = await fetchRelatedByGenre([episodeId], [genreId], limit, todayStr);
+        const episodes = await relatedCandidates(episodeId, limit, todayStr, {
+          'metadata.genres': { $in: [genreId] },
+        });
         if (episodes.length) return { episodes, matchType: 'genre', genreId };
       } catch (error) {
         console.warn('Error fetching episodes by genre:', error);
       }
     }
 
-    const episodes = await fetchRecentEpisodes([episodeId], limit, todayStr);
+    const episodes = await relatedCandidates(episodeId, limit, todayStr);
     return { episodes, matchType: 'recent' };
   } catch (error) {
     console.error('Error in getRelatedEpisodes:', error);

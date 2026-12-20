@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { cosmic } from '@/lib/cosmic-config';
+import { getPublicObject } from '@/lib/cosmic-public';
 import { getScheduleData } from '@/lib/radiocult-service';
 import { extractDatePart } from '@/lib/date-utils';
 import type { EpisodeObject } from '@/lib/cosmic-types';
@@ -70,34 +70,20 @@ function buildQuery(title: string, broadcastDate: string | null): Record<string,
 }
 
 async function findEpisode(query: Record<string, unknown>): Promise<EpisodeObject | null> {
-  const response = await cosmic.objects
-    .find(query)
-    .limit(5)
-    .sort('-metadata.broadcast_date')
-    .depth(2);
-  const episodes = (response.objects as EpisodeObject[]) || [];
-  if (episodes.length > 0) {
-    return episodes[0];
-  }
-
-  if (query.title && typeof query.title === 'object') {
-    const partialQuery = {
-      ...query,
-      title: {
-        $regex: escapeRegex((query.title as { $regex: string }).$regex.replace(/^\^|\$$/g, '')),
-        $options: 'i',
-      },
-    };
-    const fallbackResponse = await cosmic.objects
-      .find(partialQuery)
-      .limit(5)
-      .sort('-metadata.broadcast_date')
-      .depth(2);
-    const fallbackEpisodes = (fallbackResponse.objects as EpisodeObject[]) || [];
-    return fallbackEpisodes[0] || null;
-  }
-
-  return null;
+  const options = {
+    props: 'slug,title,metadata.broadcast_date',
+    sort: '-metadata.broadcast_date',
+    depth: 0,
+  };
+  const exact = await getPublicObject(query, options);
+  if (exact.object) return exact.object;
+  const title = query.title as { $regex: string; $options: string };
+  return (
+    await getPublicObject(
+      { ...query, title: { ...title, $regex: title.$regex.slice(1, -1) } },
+      options
+    )
+  ).object;
 }
 
 export async function POST(request: Request) {

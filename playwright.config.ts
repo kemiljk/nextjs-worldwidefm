@@ -31,8 +31,6 @@ export default defineConfig({
       NEXT_PUBLIC_RADIOCULT_STREAM_URL: 'https://example.com/stream',
       NEXT_PUBLIC_RADIOCULT_STATION_ID: 'test-station',
       NEXT_PUBLIC_RADIOCULT_PUBLISHABLE_KEY: 'test-key',
-      // Allow the three-second programme boundary to fire before the next poll.
-      NEXT_PUBLIC_LIVE_CURRENT_POLL_MS: '5000',
       NEXT_PUBLIC_E2E_FAKE_BLOB_URL:
         'https://example.public.blob.vercel-storage.com/media/master.mp3',
       NEXT_PUBLIC_E2E_UPLOAD_CLIENT_TIMEOUT_MS: '3000',

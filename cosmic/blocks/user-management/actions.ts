@@ -7,7 +7,7 @@ import { cosmic } from '@/lib/cosmic-config';
 import bcrypt from 'bcryptjs';
 import { Resend } from 'resend';
 
-import { getCanonicalGenres } from '@/lib/get-canonical-genres';
+import { cache } from 'react';
 import {
   createScheduleReminderKey,
   parseScheduleReminders,
@@ -189,24 +189,15 @@ function publicMemberRecord<T extends { metadata?: Record<string, unknown> }>(ob
   return { ...object, metadata };
 }
 
+export async function getCurrentMemberData() {
+  const session = await resolveMemberSession();
+  return session ? publicMemberRecord(session.account) : null;
+}
 export async function getUserData(userId: string) {
   try {
-    const authenticated = await getUserFromCookie();
-    if (!authenticated || authenticated.id !== userId) {
-      return { data: null, error: 'Unauthorized' };
-    }
-    const { object } = await cosmic.objects
-      .findOne({
-        id: userId,
-        type: 'users',
-      })
-      .props('id,title,metadata')
-      .depth(1);
-
-    if (!object) {
-      return { data: null, error: 'User not found' };
-    }
-
+    const session = await resolveMemberSession();
+    if (!session || session.user.id !== userId) return { data: null, error: 'Unauthorized' };
+    const object = session.account;
     return { data: publicMemberRecord(object), error: null };
   } catch (error) {
     console.error('Error fetching user data:', error);
@@ -214,9 +205,12 @@ export async function getUserData(userId: string) {
   }
 }
 
+// React's memoization lasts one server render only. A new request always
+// checks the active account and session, including after a logout or reset.
+const resolveForRender = cache(resolveMemberSessionToken);
 async function resolveMemberSession() {
   noStore();
-  return resolveMemberSessionToken((await cookies()).get(MEMBER_SESSION_COOKIE)?.value);
+  return resolveForRender((await cookies()).get(MEMBER_SESSION_COOKIE)?.value);
 }
 
 export async function getUserFromCookie() {
@@ -650,11 +644,11 @@ async function manageMultipleFavourites<T extends { id: string }>(
   }
 }
 
-export async function addFavouriteGenres(userId: string, genres: GenreObject[]) {
+export async function addFavouriteGenres(userId: string, genres: { id: string }[]) {
   return manageMultipleFavourites(userId, genres, 'favourite_genres', 'add');
 }
 
-export async function addFavouriteHosts(userId: string, hosts: HostObject[]) {
+export async function addFavouriteHosts(userId: string, hosts: { id: string }[]) {
   return manageMultipleFavourites(userId, hosts, 'favourite_hosts', 'add');
 }
 
@@ -789,32 +783,12 @@ export async function setEpisodeReminder(episodeId: string, enabled: boolean) {
 }
 
 export async function getDashboardOptions() {
-  const [genresRes, hostsRes] = await Promise.all([
-    cosmic.objects
-      .find({
-        type: 'genres',
-      })
-      .props('id,slug,title')
-      .limit(1000),
-    cosmic.objects
-      .find({
-        type: 'regular-hosts',
-      })
-      .props('id,slug,title')
-      .limit(1000),
+  const { getPublicFacet } = await import('@/lib/public-facets');
+  const [allGenres, allHosts] = await Promise.all([
+    getPublicFacet('genres'),
+    getPublicFacet('regular-hosts'),
   ]);
-
-  const allGenres = genresRes.objects || [];
-  const allHosts = hostsRes.objects || [];
-
-  let canonicalGenres: { slug: string; title: string; id: string }[] = [];
-  try {
-    canonicalGenres = await getCanonicalGenres();
-  } catch (error) {
-    console.error('Error fetching canonical genres:', error);
-  }
-
-  return { allGenres, allHosts, canonicalGenres };
+  return { allGenres, allHosts };
 }
 
 export async function getDashboardData(userId: string) {
@@ -847,7 +821,6 @@ export async function getDashboardData(userId: string) {
         favouriteHosts,
         allGenres: optionsData.allGenres,
         allHosts: optionsData.allHosts,
-        canonicalGenres: optionsData.canonicalGenres,
       },
       error: null,
     };

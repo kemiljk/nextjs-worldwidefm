@@ -1,3 +1,4 @@
+import { revalidateContent } from '@/lib/content-revalidation';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { cosmic } from '@/lib/cosmic-config';
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to create host' }, { status: 500 });
     }
 
+    revalidateContent('regular-hosts', hostObject.object.slug);
     const createdHost = {
       id: hostObject.object.id,
       slug: hostObject.object.slug,

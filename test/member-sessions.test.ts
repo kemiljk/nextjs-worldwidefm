@@ -1,6 +1,8 @@
+import * as fc from 'fast-check';
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { MEMBER_SESSION_COOKIE, MEMBER_SESSION_LIFETIME_SECONDS } from '@/lib/member-session';
 
+let reads = 0;
 const cookieValues = new Map<string, string>();
 const sessions = new Map<string, { id: string; slug: string; metadata: { expires_at: string } }>();
 const account = {
@@ -35,6 +37,7 @@ mock.module('@/lib/cosmic-config', () => ({
   cosmic: {
     objects: {
       findOne(query: { type?: string; id?: string; slug?: string }) {
+        reads++;
         const chain = {
           props: () => chain,
           depth: async () => {
@@ -126,4 +129,40 @@ describe('member sessions', () => {
     expect(result.data?.metadata.password).toBeUndefined();
     expect((await getUserData('other-member')).error).toBe('Unauthorized');
   });
+});
+
+it('6ed6b6b, d8efb18 — authenticated reads verify once per request and never outlive logout or a password change', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.constantFrom('login', 'read', 'logout', 'change'), {
+        minLength: 1,
+        maxLength: 16,
+      }),
+      async steps => {
+        sessions.clear();
+        cookieValues.clear();
+        let active = false;
+        for (const action of steps) {
+          if (action === 'login') {
+            await signIn();
+            active = true;
+          }
+          if (action === 'logout') {
+            await logoutUser();
+            active = false;
+          }
+          if (action === 'change') {
+            account.metadata.password += 'x';
+            active = false;
+          }
+          reads = 0;
+          const result = await getUserData(account.id);
+          expect(result.data?.id ?? null).toBe(active ? account.id : null);
+          expect(reads).toBe(cookieValues.has(MEMBER_SESSION_COOKIE) ? 2 : 0);
+          expect(result.data?.metadata.password).toBeUndefined();
+        }
+      }
+    ),
+    { numRuns: 40 }
+  );
 });

@@ -1,4 +1,5 @@
-import { getPublicObject, getPublicObjects } from '@/lib/cosmic-public';
+import { episodeIndex } from './episode-references';
+import { getPublicObjects } from '@/lib/cosmic-public';
 import { resolveEpisodeImage } from './episode-image';
 import { type GenreObject, type HostObject } from './cosmic-config';
 import type { EpisodeObject } from './cosmic-types';
@@ -50,68 +51,14 @@ function isEpisodeObject(value: unknown): value is EpisodeObject {
   );
 }
 
-async function fetchEpisodeById(id: string): Promise<EpisodeObject | null> {
-  try {
-    const response = await getPublicObject(
-      {
-        type: 'episode',
-        id,
-        status: 'published',
-      },
-      { depth: 2 }
-    );
-    const episode = (response?.object as EpisodeObject) || null;
-    return episode;
-  } catch (error) {
-    console.warn(`[Schedule] Unable to fetch episode by ID ${id}`, error);
-    throw error;
-  }
-}
+type Reference =
+  { episode: EpisodeObject } | { id: string; fallback?: string } | { slug: string } | null;
 
-async function fetchEpisodeBySlug(slug: string): Promise<EpisodeObject | null> {
-  try {
-    const response = await getPublicObject(
-      {
-        type: 'episode',
-        slug,
-        status: 'published',
-      },
-      { depth: 2 }
-    );
-    return (response?.object as EpisodeObject) || null;
-  } catch (error) {
-    console.warn(`[Schedule] Unable to fetch episode by slug ${slug}`, error);
-    throw error;
-  }
-}
-
-async function resolveEpisodeLink(link: unknown): Promise<EpisodeObject | null> {
-  if (!link) return null;
-
-  if (isEpisodeObject(link)) {
-    return link;
-  }
-
-  if (typeof link === 'string') {
-    return (await fetchEpisodeById(link)) ?? (await fetchEpisodeBySlug(link));
-  }
-
-  if (typeof link === 'object') {
-    const linkObj = link as { id?: string; slug?: string };
-    if (linkObj.id) {
-      return fetchEpisodeById(linkObj.id);
-    }
-    if (linkObj.slug) {
-      return fetchEpisodeBySlug(linkObj.slug);
-    }
-  }
-
-  return null;
-}
-
-async function resolveEpisodeFromEntry(value: unknown): Promise<EpisodeObject | null> {
-  if (typeof value === 'string') return value ? resolveEpisodeLink(value) : null;
-  if (!value || typeof value !== 'object') return null;
+function episodeReference(value: unknown): Reference {
+  if (!value) return null;
+  if (typeof value === 'string') return { id: value, fallback: value };
+  if (isEpisodeObject(value)) return { episode: value };
+  if (typeof value !== 'object') return null;
   const entry = value as {
     episode?: unknown;
     metadata?: { episode_link?: unknown };
@@ -119,31 +66,31 @@ async function resolveEpisodeFromEntry(value: unknown): Promise<EpisodeObject | 
     id?: string;
     slug?: string;
   };
-  if (isEpisodeObject(entry)) {
-    return entry;
-  }
+  const link = entry.episode || entry.metadata?.episode_link || entry.episode_link;
+  if (link) return episodeReference(link);
+  if (entry.id) return { id: entry.id };
+  return entry.slug ? { slug: entry.slug } : null;
+}
 
-  if (entry.episode) {
-    return resolveEpisodeFromEntry(entry.episode);
-  }
-
-  if (entry.metadata?.episode_link) {
-    return resolveEpisodeLink(entry.metadata.episode_link);
-  }
-
-  if (entry.episode_link) {
-    return resolveEpisodeLink(entry.episode_link);
-  }
-
-  if (entry.id) {
-    return fetchEpisodeById(entry.id);
-  }
-
-  if (entry.slug) {
-    return fetchEpisodeBySlug(entry.slug);
-  }
-
-  return null;
+async function resolveScheduleEntries(entries: { entry: unknown }[]) {
+  const refs = entries.map(({ entry }) => episodeReference(entry));
+  const ids = await episodeIndex(
+    'id',
+    refs.flatMap(ref => (ref && 'id' in ref ? [ref.id] : [])),
+    2
+  );
+  const unresolved = refs.map(ref => {
+    if (!ref) return null;
+    if ('episode' in ref) return ref.episode;
+    if ('slug' in ref) return ref.slug;
+    return ids.get(ref.id) ?? ref.fallback ?? null;
+  });
+  const slugs = await episodeIndex(
+    'slug',
+    unresolved.filter(value => typeof value === 'string'),
+    2
+  );
+  return unresolved.map(value => (typeof value === 'string' ? (slugs.get(value) ?? null) : value));
 }
 
 function buildScheduleShow(params: {
@@ -264,9 +211,7 @@ async function fetchManualOverrides(dayDates: Partial<ScheduleDayMap>): Promise<
       }
     }
 
-    const resolvedEpisodes = await Promise.all(
-      pendingEntries.map(({ entry }) => resolveEpisodeFromEntry(entry))
-    );
+    const resolvedEpisodes = await resolveScheduleEntries(pendingEntries);
 
     for (let index = 0; index < pendingEntries.length; index++) {
       const { entry, day, date, isReplay } = pendingEntries[index]!;

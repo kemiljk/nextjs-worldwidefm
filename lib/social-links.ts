@@ -16,7 +16,7 @@ export async function getSocialLinks(): Promise<SocialLink[]> {
   try {
     const response = await getPublicObject(
       { type: 'social-links', slug: 'social-links' },
-      { props: 'slug,title,metadata,type', depth: 1 }
+      { props: 'slug,title,metadata,type', depth: 0 }
     );
     return response.object?.metadata?.social_link || [];
   } catch (error) {

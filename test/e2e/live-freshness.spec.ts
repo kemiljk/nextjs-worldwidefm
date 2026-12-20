@@ -16,13 +16,10 @@ test.beforeEach(async ({ page }) => {
 test('programme boundary refreshes metadata without restarting a paused stream', async ({
   page,
 }) => {
-  // Development React can replay the initial fetch. Model a real boundary by
-  // time, so a repeated request for the current programme gets the same answer.
-  let boundary: number | undefined;
+  await page.clock.install();
+  const boundary = Date.now() + 60_000;
+  let first = true;
   await page.route('**/api/live/current', route => {
-    const now = Date.now();
-    boundary ??= now + 3000;
-    const first = now < boundary;
     return route.fulfill({
       json: {
         success: true,
@@ -30,7 +27,7 @@ test('programme boundary refreshes metadata without restarting a paused stream',
           name: first ? 'First Programme' : 'Second Programme',
           url: '/schedule',
           slug: null,
-          endsAt: new Date(first ? boundary : now + 60000).toISOString(),
+          endsAt: new Date(first ? boundary : boundary + 120_000).toISOString(),
         },
       },
     });
@@ -42,6 +39,8 @@ test('programme boundary refreshes metadata without restarting a paused stream',
   await toggle.click();
   await toggle.click();
   const plays = await page.evaluate(() => window.__playCount);
+  first = false;
+  await page.clock.fastForward(61_000);
   await expect(label).toHaveText(/second programme/i);
   await expect(toggle).toHaveAttribute('data-state', 'paused');
   expect(await page.evaluate(() => window.__playCount)).toBe(plays);
@@ -92,4 +91,30 @@ test('a confirmed empty schedule clears an old RadioCult programme label', async
   empty = true;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(label).not.toHaveText(/earlier programme/i);
+});
+
+test('a known programme end allows a quiet tab until the fallback check', async ({ page }) => {
+  await page.clock.install();
+  let reads = 0;
+  await page.route('**/api/live/current', route => {
+    reads++;
+    return route.fulfill({
+      json: {
+        success: true,
+        scheduleShow: {
+          name: 'Long Programme',
+          url: '/schedule',
+          slug: null,
+          endsAt: new Date(Date.now() + 3600000).toISOString(),
+        },
+      },
+    });
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('live-player-label')).toHaveText(/long programme/i);
+  const before = reads;
+  await page.clock.fastForward('14:00');
+  expect(reads).toBe(before);
+  await page.clock.fastForward('02:00');
+  await expect.poll(() => reads).toBe(before + 1);
 });

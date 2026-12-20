@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { connection, NextRequest, NextResponse } from 'next/server';
 import { getEpisodesForShows } from '@/lib/episode-service';
 
 export async function GET(request: NextRequest) {
+  await connection();
   try {
     const searchParams = request.nextUrl.searchParams;
     const genresParam = searchParams.get('genres');

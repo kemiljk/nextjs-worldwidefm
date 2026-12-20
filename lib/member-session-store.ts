@@ -54,7 +54,15 @@ export async function resolveMemberSessionToken(token: string | null | undefined
       metadata.name ||
       metadata.email;
     const image =
-      metadata.avatar?.imgix_url || metadata.image?.imgix_url || metadata.avatar || metadata.image;
+      metadata.avatar?.imgix_url ||
+      metadata.image?.imgix_url ||
+      metadata.avatar?.url ||
+      metadata.image?.url ||
+      (typeof metadata.avatar === 'string'
+        ? metadata.avatar
+        : typeof metadata.image === 'string'
+          ? metadata.image
+          : undefined);
     return {
       token,
       sessionId: session.id as string,

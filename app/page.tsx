@@ -1,18 +1,15 @@
+import { episodeIndex } from '@/lib/episode-references';
 import type { ProcessedHomepageSection } from '@/lib/cosmic-types';
 import type { VideoObject, PostObject } from '@/lib/cosmic-config';
 import type { ShowCardSource } from '@/lib/show-card-data';
 import React, { Suspense } from 'react';
 import { Metadata } from 'next';
 import { connection } from 'next/server';
-import {
-  getCosmicHomepageData,
-  createColouredSections,
-  fetchCosmicObjectById,
-} from '@/lib/actions/homepage';
+import { getCosmicHomepageData, createColouredSections } from '@/lib/actions/homepage';
 import { getVideos } from '@/lib/actions/videos';
 import { getAllPosts } from '@/lib/actions/posts';
 import { generateHomepageMetadata } from '@/lib/metadata-utils';
-import { getEpisodesForShows, getEpisodeBySlug, getEpisodes } from '@/lib/episode-service';
+import { getEpisodesForShows, getEpisodes } from '@/lib/episode-service';
 import { toShowCardData as transformShowToViewData } from '@/lib/show-card-data';
 import { getCachedGenres as getCanonicalGenres } from '@/lib/cached-data';
 import EditorialSection from '@/components/editorial/editorial-section';
@@ -269,6 +266,14 @@ async function HomeContent() {
 
   if (colouredSectionItems.length > 0) {
     // Preserve the previous cached page if a section refresh fails.
+    const missing = colouredSectionItems.flatMap(item =>
+      (item.metadata.coloured_section ?? []).flatMap(section =>
+        (section.episodes ?? []).flatMap(ep =>
+          typeof ep === 'string' ? [ep] : ep?.id && !ep.metadata ? [ep.id] : []
+        )
+      )
+    );
+    const linkedEpisodes = await episodeIndex('id', missing, 1);
     const allSections = await Promise.all(
       colouredSectionItems.flatMap(item => {
         const sectionData = item.metadata?.coloured_section || [];
@@ -285,19 +290,15 @@ async function HomeContent() {
 
             if (Array.isArray(section.episodes) && section.episodes.length > 0) {
               // Cosmic may return object references as IDs or expanded objects.
-              const selected = await Promise.all(
-                section.episodes.map(episode => {
-                  if (typeof episode !== 'string' && episode?.metadata) return episode;
-                  const id = typeof episode === 'string' ? episode : episode?.id;
-                  return id ? fetchCosmicObjectById(id) : null;
-                })
-              );
-              shows = selected
-                .filter(episode => episode != null)
-                .map(episode => {
-                  const transformed = transformShowToViewData(episode);
-                  return { ...transformed, key: transformed.slug };
-                });
+              shows = section.episodes.flatMap(episode => {
+                const item =
+                  typeof episode === 'string'
+                    ? linkedEpisodes.get(episode)
+                    : episode?.metadata
+                      ? episode
+                      : linkedEpisodes.get(episode?.id);
+                return item ? [transformShowToViewData(item)] : [];
+              });
             } else if (Array.isArray(section.hosts) && section.hosts.length > 0) {
               const hostIds = section.hosts
                 .map(host => (typeof host === 'string' ? host : host?.id))
@@ -458,51 +459,22 @@ async function HomeContent() {
     'videos',
   ]);
 
-  const heroItemsPromise =
-    displayHeroItems && heroItemsRaw.length > 0
-      ? Promise.all(
-          heroItemsRaw
-            .filter(item => HERO_SUPPORTED_TYPES.has(item.type))
-            .map(async item => {
-              const isEpisode = item.type === 'episode' || item.type === 'episodes';
-
-              if (isEpisode) {
-                try {
-                  const fullEpisode = await getEpisodeBySlug(item.slug);
-                  if (fullEpisode) {
-                    const transformed = transformShowToViewData(fullEpisode);
-                    return {
-                      ...transformed,
-                      key: transformed.slug,
-                      url: transformed.url,
-                    };
-                  }
-                } catch (error) {
-                  console.error(`Error fetching hero episode ${item.slug}:`, error);
-                }
-
-                const playerUrl = item.metadata?.player;
-                return {
-                  ...item,
-                  key: item.slug,
-                  url: playerUrl
-                    ? playerUrl.startsWith('http')
-                      ? playerUrl
-                      : `https://www.mixcloud.com${playerUrl}`
-                    : '',
-                };
-              }
-
-              // Non-episode hero items (editorial, host, series, video) render
-              // directly from their relationship data - no audio/player URL.
-              return {
-                ...item,
-                key: item.slug,
-                url: '',
-              };
-            })
-        ).then(items => items.filter(Boolean))
-      : Promise.resolve([]);
+  async function loadHeroItems() {
+    if (!displayHeroItems) return [];
+    const items = heroItemsRaw.filter(item => HERO_SUPPORTED_TYPES.has(item.type));
+    const isEpisode = (type: string) => type === 'episode' || type === 'episodes';
+    const slugs = items.filter(item => isEpisode(item.type)).map(item => item.slug);
+    const episodes = await episodeIndex('slug', slugs, 1).catch(error => {
+      console.error('Error refreshing homepage hero episodes', error);
+      return null;
+    });
+    return items.map(item =>
+      isEpisode(item.type)
+        ? transformShowToViewData(episodes?.get(item.slug) ?? item)
+        : { ...item, key: item.slug, url: '' }
+    );
+  }
+  const heroItemsPromise = loadHeroItems();
 
   const [genreResults, archiveResponse, heroItems] = await Promise.all([
     genrePromise,

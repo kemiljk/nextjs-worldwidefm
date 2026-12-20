@@ -3,7 +3,6 @@
 import { getPublicObjects, getPublicObject } from '@/lib/cosmic-public';
 import { postKindQuery } from '@/lib/post-kind';
 
-import { getPosts, getEditorialHomepage } from '../cosmic-service';
 import { PostObject } from '../cosmic-config';
 import { cosmic } from '../cosmic-config';
 import { applySearchToQuery } from '../search-query';
@@ -226,69 +225,5 @@ export async function getPostCategories(): Promise<unknown[]> {
   } catch (error) {
     console.error('Error fetching post categories:', error);
     return [];
-  }
-}
-
-export async function getEditorialContent(): Promise<{
-  posts: PostObject[];
-  featuredPosts: PostObject[];
-}> {
-  try {
-    let posts: PostObject[] = [];
-    let featuredPosts: PostObject[] = [];
-
-    try {
-      const editorialResponse = (await getEditorialHomepage()) as {
-        object?: { metadata?: { featured_posts?: PostObject[] } };
-      };
-      if (editorialResponse?.object?.metadata?.featured_posts) {
-        posts = editorialResponse.object.metadata.featured_posts;
-        featuredPosts = posts.slice(0, 3);
-      }
-    } catch {
-      console.log('No editorial homepage found, fetching posts directly');
-    }
-
-    if (posts.length < 6) {
-      const postsResponse = await getPosts({
-        limit: 6 - posts.length,
-        sort: '-metadata.date',
-        status: 'published',
-      });
-
-      if (postsResponse.objects && postsResponse.objects.length > 0) {
-        posts = [...posts, ...postsResponse.objects];
-      }
-    }
-
-    if (posts.length === 0) {
-      const allPostsResponse = await getPosts({
-        limit: 6,
-        sort: '-metadata.date',
-        status: 'published',
-      });
-
-      if (allPostsResponse.objects && allPostsResponse.objects.length > 0) {
-        posts = allPostsResponse.objects;
-        featuredPosts = posts.slice(0, 3);
-      }
-    }
-
-    posts.sort((a, b) => {
-      const dateA = a.metadata?.date ? new Date(a.metadata.date).getTime() : 0;
-      const dateB = b.metadata?.date ? new Date(b.metadata.date).getTime() : 0;
-      return dateB - dateA;
-    });
-
-    return {
-      posts,
-      featuredPosts,
-    };
-  } catch (error) {
-    console.error('Error in getEditorialContent:', error);
-    return {
-      posts: [],
-      featuredPosts: [],
-    };
   }
 }

@@ -1,3 +1,4 @@
+import { CONTENT_TAGS } from '@/lib/content-cache-policy';
 import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 const tags: string[] = [];
 const paths: string[] = [];
@@ -60,4 +61,19 @@ test('a Cosmic object event invalidates the edited object and its relationships'
   expect(tags).toContain('episode-example-show');
   expect(tags).toContain('content-relationships');
   expect(tags).not.toContain('public-content');
+});
+
+test('every published type refreshes on create, edit and delete without flushing all public reads', async () => {
+  for (const event of ['created', 'edited', 'deleted']) {
+    for (const [type, dependencies] of Object.entries(CONTENT_TAGS)) {
+      tags.length = 0;
+      const response = await POST(
+        request({ resource: 'objects', event, data: { object: { type } } })
+      );
+      expect(response.status).toBe(200);
+      expect(tags).toEqual(expect.arrayContaining(dependencies));
+      expect(tags).not.toContain('public-content');
+      expect(paths).toEqual([]);
+    }
+  }
 });

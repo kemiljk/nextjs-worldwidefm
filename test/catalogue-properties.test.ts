@@ -174,3 +174,14 @@ test('deduplicating filter results is idempotent and preserves the first display
     )
   );
 });
+
+test('permutations and repeats use the same Cosmic search key', () => {
+  fc.assert(
+    fc.property(words, terms => {
+      const reversed = [...terms].reverse();
+      expect(buildSearchRegex([...reversed, ...terms].join(' '))).toEqual(
+        buildSearchRegex(terms.join(' '))
+      );
+    })
+  );
+});

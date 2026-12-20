@@ -527,8 +527,8 @@ export async function findMatchingShow(
     }
 
     const response = await (
-      await import('./public-content.server')
-    ).fetchPublicContent(
+      await import('./cosmic-public')
+    ).getPublicObjects(
       {
         type: 'episode',
         status: 'published',

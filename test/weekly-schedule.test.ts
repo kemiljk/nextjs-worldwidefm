@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, mock, setSystemTime } from '
 mock.module('server-only', () => ({}));
 
 type Query = Record<string, unknown>;
+let lookups: string[] = [];
 let scheduleBlocks: Record<string, unknown> = {};
 let episodes: Record<string, unknown>[] = [];
 
@@ -11,6 +12,13 @@ mock.module('@/lib/cosmic-public', () => ({
   getPublicObjects: async (query: Query) => {
     if (query.type === 'schedule') {
       const objects = [{ id: 'schedule-1', metadata: scheduleBlocks }];
+      return { objects, total: objects.length };
+    }
+    for (const field of ['id', 'slug']) {
+      if (!query[field]) continue;
+      lookups.push(field);
+      const keys = (query[field] as { $in: string[] }).$in;
+      const objects = episodes.filter(ep => keys.includes(String(ep[field]))).reverse();
       return { objects, total: objects.length };
     }
     const dates = (query['metadata.broadcast_date'] as { $in: string[] }).$in;
@@ -95,5 +103,30 @@ describe('getWeeklySchedule', () => {
     episodes = [];
 
     expect((await getWeeklySchedule()).scheduleItems).toEqual([]);
+  });
+
+  it('batches unresolved IDs and slug fallbacks while preserving overrides and expanded episodes', async () => {
+    lookups = [];
+    episodes = [episode('2026-10-01', '06:00', 'First'), episode('2026-10-02', '07:00', 'Second')];
+    scheduleBlocks = {
+      friday: {
+        show: [
+          { episode: { id: 'id-Second' }, broadcast_time_override: '09:00' },
+          { episode_link: 'first', broadcast_time_override: '10:00' },
+          { episode: episodes[0], broadcast_time_override: '11:00' },
+          { episode: { slug: 'second' }, broadcast_time_override: '12:00' },
+          { metadata: { episode_link: 'id-First' }, broadcast_time_override: '13:00' },
+        ],
+      },
+    };
+    const result = await getWeeklySchedule();
+    expect(lookups).toEqual(['id', 'slug']);
+    expect(result.scheduleItems.map(s => s.name)).toEqual([
+      'Second',
+      'First',
+      'First',
+      'Second',
+      'First',
+    ]);
   });
 });

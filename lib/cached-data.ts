@@ -1,12 +1,8 @@
-'use cache';
-
 import type { AboutPage, MembershipPage } from './cosmic-service';
-import { cacheLife, cacheTag } from 'next/cache';
+
 import { getPublicObject, getPublicObjects } from './cosmic-public';
 
 export async function getCachedGenres() {
-  cacheLife('minutes');
-  cacheTag('genres');
   const response = await getPublicObjects(
     { type: 'genres' },
     { props: 'id,slug,title', depth: 0, limit: 1000 }
@@ -15,8 +11,6 @@ export async function getCachedGenres() {
 }
 
 export async function getCachedHostBySlug(slug: string) {
-  cacheLife('minutes');
-  cacheTag('hosts', 'content-relationships');
   return (
     await getPublicObject(
       { type: 'regular-hosts', slug },
@@ -26,8 +20,6 @@ export async function getCachedHostBySlug(slug: string) {
 }
 
 export async function getCachedTakeoverBySlug(slug: string) {
-  cacheLife('minutes');
-  cacheTag('takeovers', 'content-relationships');
   return (
     await getPublicObject(
       { type: 'takeovers', slug },
@@ -37,8 +29,6 @@ export async function getCachedTakeoverBySlug(slug: string) {
 }
 
 export async function getCachedNavigation() {
-  cacheLife('minutes');
-  cacheTag('navigation', 'content-relationships');
   return getPublicObject(
     { type: 'navigation', slug: 'navigation' },
     { props: 'id,slug,title,metadata', depth: 1 }
@@ -46,15 +36,11 @@ export async function getCachedNavigation() {
 }
 
 export async function getCachedAboutPage(): Promise<AboutPage | null> {
-  cacheLife('minutes');
-  cacheTag('about', 'content-relationships');
   return (await getPublicObject({ type: 'about', slug: 'about' }, { props: 'metadata', depth: 2 }))
     .object;
 }
 
 export async function getCachedMembershipPage(): Promise<MembershipPage | null> {
-  cacheLife('minutes');
-  cacheTag('membership', 'content-relationships');
   return (
     await getPublicObject(
       { type: 'memberships', slug: 'membership' },

@@ -1,4 +1,4 @@
-import { cosmic } from './cosmic-config';
+import { getPublicObjects } from './cosmic-public';
 
 export interface CosmicLocation {
   slug: string;
@@ -12,17 +12,11 @@ export interface CosmicLocation {
 
 export async function getCosmicLocations(): Promise<CosmicLocation[]> {
   try {
-    const response = await cosmic.objects
-      .find({ type: 'locations' })
-      .limit(1000)
-      .props('slug,title,metadata,type')
-      .depth(1);
-
-    if (!response.objects || !Array.isArray(response.objects)) {
-      throw new Error('Invalid response format from Cosmic API');
-    }
-
-    return response.objects.map(location => ({
+    const response = await getPublicObjects(
+      { type: 'locations' },
+      { limit: 1000, props: 'slug,title,metadata,type', depth: 1 }
+    );
+    return response.objects.map((location: CosmicLocation) => ({
       slug: location.slug,
       title: location.title,
       type: 'locations' as const,

@@ -1,5 +1,6 @@
 'use cache';
 
+import { contentLifetime } from './content-cache-policy';
 import { cacheLife, cacheTag } from 'next/cache';
 import { getPostsWithFilters, getPostCategories } from './actions/posts';
 import { getEditorialPageConfig } from './actions/page-config';
@@ -15,7 +16,7 @@ export interface EditorialLandingData {
 }
 
 export async function getEditorialLandingData(): Promise<EditorialLandingData> {
-  cacheLife('editorial');
+  cacheLife(contentLifetime('posts'));
   cacheTag('editorial', 'posts', 'categories', 'content-relationships');
 
   const [categories, pageConfig, featuredResult, postsResult] = await Promise.all([

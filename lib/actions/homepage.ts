@@ -54,25 +54,6 @@ export async function getCosmicHomepageData(): Promise<CosmicHomepageData | null
   return null;
 }
 
-async function fetchObjectByIdFromCosmic(id: string): Promise<HomepageSectionItem | null> {
-  try {
-    const response = await getPublicObject({ id }, { props: 'slug,title,metadata,type', depth: 1 });
-
-    return (response?.object as HomepageSectionItem) || null;
-  } catch (error) {
-    console.error('Error fetching Cosmic object by ID:', error, { id });
-    throw error;
-  }
-}
-
-export async function fetchCosmicObjectById(id: string): Promise<HomepageSectionItem | null> {
-  if (!id || typeof id !== 'string' || id.trim().length === 0) {
-    return null;
-  }
-
-  return fetchObjectByIdFromCosmic(id.trim());
-}
-
 export async function createColouredSections(
   colouredSections: ProcessedHomepageSection[]
 ): Promise<ProcessedHomepageSection[]> {

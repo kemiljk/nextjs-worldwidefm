@@ -1,4 +1,4 @@
-import { cosmic } from './cosmic-config';
+import { getPublicObjects } from './cosmic-public';
 
 export interface CosmicTakeover {
   id: string;
@@ -13,20 +13,11 @@ export interface CosmicTakeover {
 
 export async function getCosmicTakeovers(): Promise<CosmicTakeover[]> {
   try {
-    const response = await cosmic.objects
-      .find({
-        type: 'takeovers',
-        status: 'published',
-      })
-      .limit(1000)
-      .props('id,slug,title,type,metadata')
-      .depth(1);
-
-    if (!response.objects || !Array.isArray(response.objects)) {
-      throw new Error('Invalid response format from Cosmic API');
-    }
-
-    return response.objects.map(takeover => ({
+    const response = await getPublicObjects(
+      { type: 'takeovers' },
+      { limit: 1000, props: 'id,slug,title,type,metadata', depth: 1 }
+    );
+    return response.objects.map((takeover: CosmicTakeover) => ({
       id: takeover.id,
       slug: takeover.slug,
       title: takeover.title,

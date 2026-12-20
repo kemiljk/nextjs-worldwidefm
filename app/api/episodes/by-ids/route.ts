@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cosmic } from '@/lib/cosmic-config';
+import { getPublicObjects } from '@/lib/cosmic-public';
 
 export async function POST(request: NextRequest) {
   try {
@@ -9,15 +9,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ episodes: [] });
     }
 
-    const response = await cosmic.objects
-      .find({
-        type: 'episode',
-        id: { $in: ids },
-      })
-      .props('id,slug,title,type,metadata,created_at,modified_at')
-      .depth(1)
-      .status('published');
-
+    if (!ids.every(id => typeof id === 'string'))
+      return NextResponse.json({ error: 'Invalid episode IDs' }, { status: 400 });
+    const uniqueIds = [...new Set<string>(ids)];
+    const response = await getPublicObjects(
+      { type: 'episode', id: { $in: uniqueIds } },
+      {
+        props: 'id,slug,title,type,metadata,created_at,modified_at',
+        depth: 1,
+        limit: Math.min(uniqueIds.length, 1000),
+      }
+    );
     return NextResponse.json({ episodes: response.objects || [] });
   } catch (error) {
     console.error('Error in /api/episodes/by-ids:', error);

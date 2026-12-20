@@ -77,7 +77,8 @@ export function tokenizeSearchQuery(
  * arbitrary text between them: "Sam Bhok Karl" matches "Sam Bhok w/ Karl Bos".
  */
 export function buildSearchRegex(searchTerm: string | undefined): CosmicRegexCondition | null {
-  const tokens = tokenizeSearchQuery(searchTerm ?? '');
+  // Matching is a conjunction, so permutations and repeated terms share a query.
+  const tokens = [...new Set(tokenizeSearchQuery(searchTerm ?? '').map(foldSearchText))].sort();
   if (tokens.length === 0) {
     return null;
   }

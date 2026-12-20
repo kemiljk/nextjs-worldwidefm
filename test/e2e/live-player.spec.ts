@@ -182,6 +182,7 @@ test('a new programme does not restart a stream the listener paused', async ({ p
 });
 
 test('a polled schedule change does not restart a paused stream', async ({ page }) => {
+  await page.clock.install();
   let currentShow = 'First Programme';
   await page.unroute('**/api/live/current');
   await page.route('**/api/live/current', route =>
@@ -211,6 +212,7 @@ test('a polled schedule change does not restart a paused stream', async ({ page 
   const playCountBeforeChange = await page.evaluate(() => window.__playCount);
 
   currentShow = 'Second Programme';
+  await page.clock.fastForward('02:01');
   await expect(page.getByTestId('live-player-label')).toHaveText(/second programme/i);
   await expect(toggle).toHaveAttribute('data-state', 'paused');
   expect(await page.evaluate(() => window.__playCount)).toBe(playCountBeforeChange);

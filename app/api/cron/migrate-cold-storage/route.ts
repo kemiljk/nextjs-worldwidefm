@@ -1,3 +1,4 @@
+import { revalidateContent } from '@/lib/content-revalidation';
 import { NextRequest, NextResponse } from 'next/server';
 import { cosmic } from '@/lib/cosmic-config';
 import { put, head } from '@vercel/blob';
@@ -53,6 +54,7 @@ interface CosmicObject {
   title: string;
   type: string;
   metadata?: {
+    external_image_url?: string;
     image?: {
       url?: string;
       imgix_url?: string;
@@ -89,29 +91,38 @@ async function downloadMedia(url: string): Promise<{ buffer: Buffer; contentType
   return { buffer, contentType };
 }
 
-async function findObjectsReferencingMedia(mediaItem: MediaItem): Promise<CosmicObject[]> {
+async function findObjectsReferencingMedia(
+  mediaItem: MediaItem,
+  byType: Map<string, CosmicObject[]>
+): Promise<CosmicObject[]> {
   const filename = mediaItem.name || extractFilename(mediaItem.url);
   const results: CosmicObject[] = [];
 
   for (const objectType of OBJECT_TYPES_WITH_IMAGES) {
     try {
-      const response = await cosmic.objects
-        .find({ type: objectType })
-        .props('id,slug,title,type,metadata.image')
-        .limit(100)
-        .status('any');
-
-      const objects = response.objects || [];
+      // Only external_image_url changes in this run. Reuse successful image
+      // lookups for the remaining files, except when deleting source media.
+      let objects = byType.get(objectType);
+      if (!objects) {
+        const response = await cosmic.objects
+          .find({ type: objectType })
+          .props('id,slug,type,metadata.image,metadata.external_image_url')
+          .limit(100)
+          .status('any');
+        objects = (response.objects || []) as CosmicObject[];
+        if (!DELETE_MEDIA) byType.set(objectType, objects);
+      }
 
       for (const obj of objects) {
-        const objImageUrl = obj.metadata?.image?.url;
+        if (!obj.metadata?.image) continue;
+        const objImageUrl = obj.metadata.image.url;
         const objImgixUrl = obj.metadata?.image?.imgix_url;
         const objImageName = obj.metadata?.image?.name;
 
         if (
-          objImageName === filename ||
-          objImageUrl === mediaItem.url ||
-          objImgixUrl === mediaItem.imgix_url ||
+          (filename && objImageName === filename) ||
+          (objImageUrl && objImageUrl === mediaItem.url) ||
+          (objImgixUrl && objImgixUrl === mediaItem.imgix_url) ||
           (objImageUrl && filename && objImageUrl.includes(filename)) ||
           (objImgixUrl && filename && objImgixUrl.includes(filename))
         ) {
@@ -223,6 +234,8 @@ export async function GET(request: NextRequest) {
       errors: [] as string[],
     };
 
+    const updatedTypes = new Set<string>();
+    const byType = new Map<string, CosmicObject[]>();
     for (const mediaItem of toMigrate) {
       const blobPath = generateBlobPath(mediaItem);
       const downloadUrl = mediaItem.imgix_url || mediaItem.url;
@@ -245,15 +258,17 @@ export async function GET(request: NextRequest) {
           blobUrl = blob.url;
         }
 
-        const referencingObjects = await findObjectsReferencingMedia(mediaItem);
+        const referencingObjects = await findObjectsReferencingMedia(mediaItem, byType);
 
         for (const obj of referencingObjects) {
+          if (obj.metadata?.external_image_url === blobUrl) continue;
           try {
             await cosmic.objects.updateOne(obj.id, {
               metadata: {
                 external_image_url: blobUrl,
               },
             });
+            updatedTypes.add(obj.type);
             results.objectsUpdated++;
             console.log(`[COLD-STORAGE] Updated ${obj.type}/${obj.slug}`);
           } catch {
@@ -281,6 +296,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    for (const type of updatedTypes) revalidateContent(type);
     const duration = ((Date.now() - startTime) / 1000).toFixed(1);
     console.log(
       `[COLD-STORAGE] Complete: ${results.migrated} migrated, ${results.failed} failed in ${duration}s`

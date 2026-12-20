@@ -1,3 +1,4 @@
+import * as fc from 'fast-check';
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test';
 import type Hls from 'hls.js';
 import { startLivePlayback } from '../lib/live-playback';
@@ -235,4 +236,31 @@ test('a blocked gesture offers manual retry without background attempts', async 
   expect(onFailure).toHaveBeenCalledTimes(1);
   expect(audio.play).toHaveBeenCalledTimes(1);
   stop();
+});
+
+test('a624349, cfa4e06 — cancellation is final under arbitrary stalls, late events, and retry timers', async () => {
+  const events = fc.array(
+    fc.constantFrom('error', 'ended', 'waiting', 'playing', 'stalled', 'tick', 'fatal'),
+    { maxLength: 20 }
+  );
+  await fc.assert(
+    fc.asyncProperty(events, events, async (before, after) => {
+      const { audio, stop, onFailure, onStarted, onLoading } = listen();
+      const client = HlsStub.instances.at(-1)!;
+      const emit = (event: string) => {
+        if (event === 'tick') jest.advanceTimersByTime(8500);
+        else if (event === 'fatal') client.error('error', { fatal: true });
+        else audio.emit(event);
+      };
+      before.forEach(emit);
+      stop();
+      const calls = () =>
+        [audio.play, onFailure, onStarted, onLoading].map(fn => fn.mock.calls.length);
+      const stopped = calls();
+      after.forEach(emit);
+      await Promise.resolve();
+      jest.advanceTimersByTime(60000);
+      expect(calls()).toEqual(stopped);
+    })
+  );
 });

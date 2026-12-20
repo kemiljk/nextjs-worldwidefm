@@ -90,13 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <DiscordButton />
           <Toaster />
         </Providers>
-        <Suspense
-          fallback={
-            <footer className='bg-white dark:bg-gray-900 pt-8 border-t border-almostblack w-full h-64' />
-          }
-        >
-          <Footer />
-        </Suspense>
+        <Footer />
         <Analytics />
         <SpeedInsights />
       </body>

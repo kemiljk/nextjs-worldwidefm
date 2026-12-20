@@ -32,6 +32,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:uploads": "bun run scripts/test-upload-node.ts",
+    "test:cosmic-cache": "node scripts/test-cosmic-cache.mjs",
     "verify:upload-master": "bun run test/model/verify-upload-master.ts"
   },
   "dependencies": {

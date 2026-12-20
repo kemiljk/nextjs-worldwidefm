@@ -38,7 +38,7 @@ async function DashboardContent({ userId }: { userId: string }) {
       userData={data.userData}
       allGenres={data.allGenres}
       allHosts={data.allHosts}
-      canonicalGenres={data.canonicalGenres}
+
       favouriteGenres={data.favouriteGenres}
       favouriteHosts={data.favouriteHosts}
       scheduleItems={weeklySchedule.scheduleItems}

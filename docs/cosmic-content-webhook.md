@@ -1,15 +1,38 @@
-# Cosmic content webhook
+# Cosmic content freshness
 
-The revalidation endpoint can expire cached content when a Cosmic object changes. This supplements the existing time-based cache expiry, which remains necessary if a webhook is missed. It does not replace the scheduled jobs for weekly shows, cold storage, or Mixcloud archives.
+A published read goes through the Next.js instance cache, the shared regional cache on Vercel, and finally the Cosmic CDN. No background job is needed to keep these caches warm. A valid change event expires matching tags in both Next.js caches. The next read loads the content. A browser with a page already open may need to navigate or refresh.
 
-The production bucket has this webhook configured. To verify or recreate it:
+## What refreshes and when
+
+| Data | Shared cache revalidation | Hard expiry |
+| --- | ---: | ---: |
+| Navigation, social links, taxonomies, hosts, takeovers, homepage, editorial, videos, forms, and other known stable content | 24 hours | 48 hours |
+| Published episodes, including lists and search | 1 hour | 2 hours |
+| Schedule templates | 15 minutes | 1 hour |
+| Unknown types and mixed lookups by ID | 5 minutes | 1 hour |
+
+These are fallback intervals after a missed notification. Next.js can serve stale content during background refresh. An instance checks the shared tier on demand after five minutes for daily content and one minute otherwise. Neither interval guarantees a maximum age across layers. Eviction, deployment, a different region, or a changed query can cause an earlier miss.
+
+The live player still selects the current slot using the clock. It refreshes at the known handover, when the tab becomes visible, and after 15 visible minutes for unexpected changes. With no reliable end time or after an error it checks again in two minutes. The optional `NEXT_PUBLIC_LIVE_CURRENT_POLL_MS` overrides the interval. Audio playback and the metadata socket are independent.
+
+The public transport sends `status=published` and `use_cache=true`. The fetch option `cache: 'no-store'` keeps Next.js from adding a separate fetch cache. Draft previews, identity checks, and jobs that must inspect unpublished data bypass the shared public cache. A member or session webhook leaves the public catalogue alone. Expanded records share a conservative relationship tag because an edit to a linked object can change the parent response. An episode edit leaves the three depth-zero search filters warm.
+
+## Production webhook
+
+The production bucket already has an objects webhook. Check it before adding another.
 
 1. Ensure `REVALIDATION_SECRET` is configured in the production deployment.
-2. In the production Cosmic bucket, open Settings → Webhooks and add an objects webhook pointing to `https://www.worldwidefm.net/api/revalidate`. The bare domain redirects to `www`, which can strip the authorization header.
-3. Select created, edited, and deleted events, and leave object types unrestricted so changes to linked content also invalidate the cache. Include `type` and `slug` if restricting payload properties.
-4. Add the header `Authorization` with the value `Bearer <REVALIDATION_SECRET>`, using the production secret. Do not put the secret in the URL.
-5. Edit a suitable published object and check the deployment logs for a successful revalidation and the relevant tags. Verify the changed content on the site, including a page that uses it as a relationship. Repeat for creation and deletion using suitable test content.
+2. In Cosmic, open Settings → Webhooks. The destination is `https://www.worldwidefm.net/api/revalidate`. The bare domain redirects to www and can lose the authorization header.
+3. Select created, edited, and deleted events. Leave object types unrestricted to cover relationships. Include `type` and `slug` if restricting payload properties.
+4. Set the `Authorization` header to `Bearer <REVALIDATION_SECRET>`. Keep the secret out of URLs.
+5. For an approved edit, check for a successful POST in Vercel and verify both the edited page and any linked page. Use test content in a preview environment for creation and deletion checks. An HTTP 200 alone does not establish which object changed or what the CDN returned.
 
-Cosmic documents webhook delivery as fire-and-forget with no retries. A webhook invalidates server caches; a visitor with a page already open may need to navigate or refresh to see the change. API writes only trigger a webhook when the relevant Cosmic operation requests it, so existing application-side invalidation remains in place.
+[Cosmic documents fire-and-forget delivery without retries](https://www.cosmicjs.com/learn/rest-api-integrations-and-webhooks). API writes must request webhook delivery explicitly, so application writes also invalidate tags directly. The webhook does not run the weekly show job, migrate media, or publish a pending Mixcloud archive.
 
-Reference: https://www.cosmicjs.com/learn/rest-api-integrations-and-webhooks
+## Verification and costs
+
+After a production build, run `bun run test:cosmic-cache`. This starts one local Next.js server with intercepted Cosmic requests. It verifies concurrent fills, warm reads, account events, changes to episode data, and targeted filter invalidation. It does not exercise cross-region propagation or vendor billing.
+
+Compare equal traffic windows using the structured `cosmic.read` events grouped by operation, fingerprint, status, and attempt. Each event is an outbound attempt on the public transport. It does not cover jobs or member SDK calls, and does not tell you whether Cosmic billed a cached read. Check Cosmic usage and Vercel Runtime Cache units alongside these counts before adding another provider.
+
+[Cosmic webhooks](https://www.cosmicjs.com/docs/api/webhooks) · [Cosmic object reads](https://www.cosmicjs.com/docs/api/objects) · [Cosmic pricing](https://www.cosmicjs.com/pricing) · [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache)

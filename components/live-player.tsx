@@ -51,7 +51,7 @@ interface ScheduleShowInfo {
   endsAt?: string;
 }
 
-const LIVE_CURRENT_POLL_MS = Number(process.env.NEXT_PUBLIC_LIVE_CURRENT_POLL_MS) || 2 * 60 * 1000;
+const LIVE_CURRENT_POLL_MS = Number(process.env.NEXT_PUBLIC_LIVE_CURRENT_POLL_MS);
 
 const hlsUrl = process.env.NEXT_PUBLIC_RADIOCULT_HLS_URL;
 
@@ -85,11 +85,14 @@ export default function LivePlayer() {
 
   useEffect(() => {
     let boundaryTimeout: ReturnType<typeof setTimeout> | undefined;
+    let refreshTimeout: ReturnType<typeof setTimeout> | undefined;
     let inFlight = false;
     const controller = new AbortController();
     const fetchCurrentShow = async () => {
       if (inFlight || controller.signal.aborted) return;
       inFlight = true;
+      clearTimeout(refreshTimeout);
+      let knownBoundary = false;
       try {
         const response = await fetch('/api/live/current', {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
@@ -122,7 +125,8 @@ export default function LivePlayer() {
           setMatchingShowSlug(null);
         }
         const endsAt = Date.parse(data.scheduleShow?.endsAt || data.currentEvent?.endTime || '');
-        if (Number.isFinite(endsAt)) {
+        if (Number.isFinite(endsAt) && endsAt > Date.now()) {
+          knownBoundary = true;
           boundaryTimeout = setTimeout(
             () => {
               setScheduleShow(null);
@@ -138,22 +142,26 @@ export default function LivePlayer() {
         // Preserve the last valid label; audio and WebSocket remain independent.
       } finally {
         inFlight = false;
+        // A known handover has its own precise timer. Check for unscheduled
+        // changes less often, and recover quickly from missing metadata.
+        if (!controller.signal.aborted && document.visibilityState === 'visible') {
+          refreshTimeout = setTimeout(
+            refreshVisible,
+            LIVE_CURRENT_POLL_MS || (knownBoundary ? 15 : 2) * 60_000
+          );
+        }
       }
     };
-
-    fetchCurrentShow();
-    const intervalId = setInterval(() => {
-      if (document.visibilityState === 'visible') void fetchCurrentShow();
-    }, LIVE_CURRENT_POLL_MS);
 
     const refreshVisible = () => {
       if (document.visibilityState === 'visible') void fetchCurrentShow();
     };
+    void fetchCurrentShow();
     document.addEventListener('visibilitychange', refreshVisible);
     return () => {
       controller.abort();
       clearTimeout(boundaryTimeout);
-      clearInterval(intervalId);
+      clearTimeout(refreshTimeout);
       document.removeEventListener('visibilitychange', refreshVisible);
     };
   }, []);
