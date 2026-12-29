@@ -129,6 +129,30 @@ describe('member sessions', () => {
     expect(result.data?.metadata.password).toBeUndefined();
     expect((await getUserData('other-member')).error).toBe('Unauthorized');
   });
+
+  it('exposes session refresh on a fixed API route for signed-in and signed-out visitors', async () => {
+    const { GET } = await import('@/app/api/member/session/route');
+
+    const signedOut = await GET();
+    expect(signedOut.status).toBe(200);
+    expect(signedOut.headers.get('cache-control')).toBe('private, no-store');
+    expect(await signedOut.json()).toEqual({ user: null });
+
+    await signIn();
+    const session = [...sessions.values()][0];
+    session.metadata.expires_at = new Date(Date.now() + 60_000).toISOString();
+    const signedIn = await GET();
+    expect(signedIn.status).toBe(200);
+    expect(await signedIn.json()).toEqual({
+      user: {
+        id: account.id,
+        name: account.title,
+        email: account.metadata.email,
+        image: undefined,
+      },
+    });
+    expect(Date.parse(session.metadata.expires_at)).toBeGreaterThan(Date.now() + 300 * 86400_000);
+  });
 });
 
 it('6ed6b6b, d8efb18 — authenticated reads verify once per request and never outlive logout or a password change', async () => {

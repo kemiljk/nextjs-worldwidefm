@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { refreshMemberSession, logoutUser } from './actions';
+import { logoutUser } from './actions';
 import { SCHEDULE_NOTIFICATIONS_CHANGED_EVENT } from '@/lib/schedule-reminders';
 
 type User = {
@@ -25,6 +25,18 @@ const AuthContext = createContext<AuthContextType>({
   isLoading: true,
 });
 
+async function fetchMemberSession(): Promise<User> {
+  const response = await fetch('/api/member/session', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new Error(`Session refresh failed (${response.status})`);
+  }
+  const body = (await response.json()) as { user?: User };
+  return body.user ?? null;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -35,7 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
     }, 5000);
 
-    refreshMemberSession()
+    fetchMemberSession()
       .then(userData => {
         if (userData) {
           setUser(userData);
